@@ -78,8 +78,9 @@ readonly class UrlHelper
         if ($query === '') {
             return $query;
         }
+        $mapped = array_map(mb_strtolower(...), $sensitiveQueryParameters);
 
-        $sensitive = array_flip(array_map(mb_strtolower(...), $sensitiveQueryParameters));
+        $sensitive = array_flip($mapped);
         $pairs = explode('&', $query);
 
         foreach ($pairs as $index => $pair) {

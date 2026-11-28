@@ -26,26 +26,6 @@ class HttpMetricsSemanticConventionsTest extends TestCase
 {
     use InMemoryTelemetryTrait;
 
-    private function recorder(): MetricsRecorder
-    {
-        $instrumentation = new CachedInstrumentation('danilovl/open-telemetry');
-
-        return new MetricsRecorder('danilovl/open-telemetry', $instrumentation);
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function firstPointAttributes(Metric $metric): array
-    {
-        $data = $metric->data;
-        $this->assertTrue($data instanceof Histogram || $data instanceof Sum || $data instanceof Gauge);
-
-        $points = iterator_to_array($data->dataPoints);
-
-        return $points[0]->attributes->toArray();
-    }
-
     public function testServerDurationSemconv(): void
     {
         $request = Request::create('/users/42?token=x');
@@ -106,7 +86,8 @@ class HttpMetricsSemanticConventionsTest extends TestCase
         $this->assertSame('POST', $attributes['http.request.method']);
         $this->assertSame('api.example.com', $attributes['server.address']);
         $this->assertSame(201, $attributes['http.response.status_code']);
-        $this->assertNotContains('secret', array_map(strval(...), array_filter($attributes, is_scalar(...))));
+        $filtered = array_filter($attributes, is_scalar(...));
+        $this->assertNotContains('secret', array_map(strval(...), $filtered));
     }
 
     public function testHttpClientErrorMetric(): void
@@ -133,5 +114,25 @@ class HttpMetricsSemanticConventionsTest extends TestCase
 
         $this->assertCount(2, $points);
         $this->assertArrayNotHasKey('cache.key', $points[0]->attributes->toArray());
+    }
+
+    private function recorder(): MetricsRecorder
+    {
+        $instrumentation = new CachedInstrumentation('danilovl/open-telemetry');
+
+        return new MetricsRecorder('danilovl/open-telemetry', $instrumentation);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function firstPointAttributes(Metric $metric): array
+    {
+        $data = $metric->data;
+        $this->assertTrue($data instanceof Histogram || $data instanceof Sum || $data instanceof Gauge);
+
+        $points = iterator_to_array($data->dataPoints);
+
+        return $points[0]->attributes->toArray();
     }
 }

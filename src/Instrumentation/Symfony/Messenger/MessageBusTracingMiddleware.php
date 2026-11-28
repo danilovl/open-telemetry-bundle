@@ -96,7 +96,8 @@ final class MessageBusTracingMiddleware implements MiddlewareInterface
         }
 
         foreach ($this->messengerTraceIgnores as $messengerTraceIgnore) {
-            if ($messengerTraceIgnore->shouldIgnore($spanName, $envelope)) {
+            $shouldIgnore = $messengerTraceIgnore->shouldIgnore($spanName, $envelope);
+            if ($shouldIgnore) {
                 return $stack->next()->handle($envelope, $stack);
             }
         }
@@ -159,7 +160,8 @@ final class MessageBusTracingMiddleware implements MiddlewareInterface
             // the transport is known only after sending
             $handledDestination = $handledAttributes[MessagingIncubatingAttributes::MESSAGING_DESTINATION_NAME] ?? '';
             if ($spanNameNonEmpty === sprintf('messenger.%s', $operation) && $handledDestination !== '') {
-                $span->updateName(sprintf('%s %s', $operation, $handledDestination));
+                $destinationSpanName = sprintf('%s %s', $operation, $handledDestination);
+                $span->updateName($destinationSpanName);
             }
 
             $durationMs = (hrtime(true) - $startTime) / 1_000_000;
@@ -190,8 +192,9 @@ final class MessageBusTracingMiddleware implements MiddlewareInterface
     {
         /** @var class-string<StampInterface> $receivedStampClass */
         $receivedStampClass = ReceivedStamp::class;
+        $lastReceivedStamp = $envelope->last($receivedStampClass);
 
-        return $envelope->last($receivedStampClass) instanceof ReceivedStamp
+        return $lastReceivedStamp instanceof ReceivedStamp
             ? SpanKind::KIND_CONSUMER
             : SpanKind::KIND_PRODUCER;
     }
@@ -262,8 +265,9 @@ final class MessageBusTracingMiddleware implements MiddlewareInterface
     private function resolveMessagingSystem(Envelope $envelope, ?string $transportName): string
     {
         $sentStamp = $envelope->last(SentStamp::class);
+        $amqpReceivedStamp = $this->resolveAmqpReceivedStamp($envelope);
 
-        if ($this->resolveAmqpReceivedStamp($envelope) !== null) {
+        if ($amqpReceivedStamp !== null) {
             return 'rabbitmq';
         }
 

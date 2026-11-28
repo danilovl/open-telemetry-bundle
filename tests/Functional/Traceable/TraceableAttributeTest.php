@@ -29,26 +29,17 @@ class TraceableAttributeTest extends TestCase
         static::$kernel->boot();
     }
 
+    public static function tearDownAfterClass(): void
+    {
+        static::$kernel->shutdown();
+    }
+
     protected function setUp(): void
     {
         /** @var RecordingTracerProviderFactory $factory */
         $factory = static::$kernel->getContainer()->get(DefaultTracerProviderFactory::class);
         $this->provider = $factory->getProvider();
         $this->provider->reset();
-    }
-
-    private function handle(string $path, string $method = 'GET'): Response
-    {
-        $request = Request::create($path, $method);
-        $response = static::$kernel->handle($request);
-        static::$kernel->terminate($request, $response);
-
-        return $response;
-    }
-
-    private function findSpan(string $name): ?RecordingSpan
-    {
-        return array_find($this->provider->getSpans(), static fn (RecordingSpan $span): bool => $span->getName() === $name);
     }
 
     public function testTraceableSpanCreated(): void
@@ -89,11 +80,6 @@ class TraceableAttributeTest extends TestCase
         $this->assertSame($expected, $attrs[$attrKey]);
     }
 
-    public static function tearDownAfterClass(): void
-    {
-        static::$kernel->shutdown();
-    }
-
     public static function provideTraceableSpanAttributeCases(): Generator
     {
         yield 'api_users resource' => ['/api/users', 'api.users', 'resource', 'users'];
@@ -102,5 +88,19 @@ class TraceableAttributeTest extends TestCase
         yield 'api_attributes int' => ['/api/attributes', 'api.attributes', 'int', 42];
         yield 'api_attributes float' => ['/api/attributes', 'api.attributes', 'float', 3.14];
         yield 'api_attributes array' => ['/api/attributes', 'api.attributes', 'array', '["a","b"]'];
+    }
+
+    private function handle(string $path, string $method = 'GET'): Response
+    {
+        $request = Request::create($path, $method);
+        $response = static::$kernel->handle($request);
+        static::$kernel->terminate($request, $response);
+
+        return $response;
+    }
+
+    private function findSpan(string $name): ?RecordingSpan
+    {
+        return array_find($this->provider->getSpans(), static fn (RecordingSpan $span): bool => $span->getName() === $name);
     }
 }

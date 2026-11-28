@@ -15,7 +15,7 @@ class UrlHelperTest extends TestCase
         $this->assertSame($expected, UrlHelper::sanitize($url));
     }
 
-    public function testSanitizeWithUnparsableUrlReturnsOriginal(): void
+    public function testUnparsableUrlReturnedAsIs(): void
     {
         $url = 'not_a_url_with_no_user@somewhere';
         $result = UrlHelper::sanitize($url);

@@ -153,7 +153,8 @@ abstract class AbstractRedisHookInstrumentation
         }
 
         foreach ($this->redisTraceIgnores as $redisTraceIgnore) {
-            if ($redisTraceIgnore->shouldIgnore($spanName, $command, $key)) {
+            $shouldIgnore = $redisTraceIgnore->shouldIgnore($spanName, $command, $key);
+            if ($shouldIgnore) {
                 $this->stack[] = ['span' => null, 'scope' => null, 'command' => $command, 'startTime' => $startTime];
 
                 return;

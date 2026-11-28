@@ -44,7 +44,8 @@ final readonly class DefaultLoggerProviderFactory implements LoggerProviderFacto
 
         $defaultExporter = $this->createDefaultExporter();
         if ($defaultExporter !== null) {
-            $builder->addLogRecordProcessor(new LogRecordProcessorFactory()->create($defaultExporter));
+            $logRecordProcessor = new LogRecordProcessorFactory()->create($defaultExporter);
+            $builder->addLogRecordProcessor($logRecordProcessor);
         }
 
         foreach ($processors as $processor) {
@@ -55,8 +56,9 @@ final readonly class DefaultLoggerProviderFactory implements LoggerProviderFacto
             $wrappedExporter = $logExporter instanceof BundleLogRecordExporterInterface
                 ? new InstrumentationFilteringLogRecordExporter($logExporter)
                 : $logExporter;
+            $batchLogRecordProcessor = new BatchLogRecordProcessor($wrappedExporter, SystemClock::create());
 
-            $builder->addLogRecordProcessor(new BatchLogRecordProcessor($wrappedExporter, SystemClock::create()));
+            $builder->addLogRecordProcessor($batchLogRecordProcessor);
         }
 
         return $builder->build();

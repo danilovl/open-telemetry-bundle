@@ -42,26 +42,6 @@ class TracingCachePoolTest extends TestCase
         $this->metrics = new SpyCacheMetrics;
     }
 
-    /**
-     * @param array<int, object> $nameHandlers
-     * @param array<int, object> $ignores
-     */
-    private function createPool(
-        ?AdapterInterface $inner = null,
-        array $nameHandlers = [],
-        array $ignores = [],
-    ): TracingCachePool {
-        /** @var iterable<CacheSpanNameHandlerInterface> $nameHandlers */
-        /** @var iterable<CacheTraceIgnoreInterface> $ignores */
-        return new TracingCachePool(
-            inner: $inner ?? new ArrayAdapter,
-            instrumentation: ScopedInstrumentation::create(TracingCachePool::INSTRUMENTATION_NAME),
-            cacheSpanNameHandlers: $nameHandlers,
-            cacheTraceIgnores: $ignores,
-            cacheMetrics: $this->metrics,
-        );
-    }
-
     public function testImplementsCachePoolInterfaces(): void
     {
         $pool = $this->createPool();
@@ -95,10 +75,14 @@ class TracingCachePoolTest extends TestCase
         $spans = $this->telemetry->spans();
         $this->assertCount(2, $spans);
         $this->assertSame('cache get', $spans[0]->getName());
-        $this->assertFalse($spans[0]->getAttributes()->get('cache.hit'));
-        $this->assertTrue($spans[1]->getAttributes()->get('cache.hit'));
-        $this->assertSame('user_1', $spans[0]->getAttributes()->get('cache.key'));
-        $this->assertSame('cache.app', $spans[0]->getAttributes()->get('cache.pool'));
+        $cacheHit = $spans[0]->getAttributes()->get('cache.hit');
+        $this->assertFalse($cacheHit);
+        $cacheHit = $spans[1]->getAttributes()->get('cache.hit');
+        $this->assertTrue($cacheHit);
+        $cacheKey = $spans[0]->getAttributes()->get('cache.key');
+        $this->assertSame('user_1', $cacheKey);
+        $cachePool = $spans[0]->getAttributes()->get('cache.pool');
+        $this->assertSame('cache.app', $cachePool);
 
         $this->assertSame([['key' => 'user_1', 'hit' => false], ['key' => 'user_1', 'hit' => true]], $this->metrics->gets);
     }
@@ -111,8 +95,9 @@ class TracingCachePoolTest extends TestCase
 
         $outer = $this->telemetry->spans()[1];
         $inner = $this->telemetry->spans()[0];
+        $cacheKey = $outer->getAttributes()->get('cache.key');
 
-        $this->assertSame('outer', $outer->getAttributes()->get('cache.key'));
+        $this->assertSame('outer', $cacheKey);
         $this->assertSame($outer->getSpanId(), $inner->getParentSpanId());
     }
 
@@ -125,7 +110,8 @@ class TracingCachePoolTest extends TestCase
 
         $item->set(42);
         $this->assertTrue($pool->save($item));
-        $this->assertTrue($pool->getItem('k')->isHit());
+        $isHit = $pool->getItem('k')->isHit();
+        $this->assertTrue($isHit);
         $this->assertTrue($pool->hasItem('k'));
         $this->assertTrue($pool->deleteItem('k'));
         $this->assertFalse($pool->hasItem('k'));
@@ -139,15 +125,18 @@ class TracingCachePoolTest extends TestCase
     public function testGetItemsDeleteAndClear(): void
     {
         $pool = $this->createPool();
-        $pool->save($pool->getItem('a')->set(1));
+        $item = $pool->getItem('a')->set(1);
+        $pool->save($item);
 
         $items = iterator_to_array($pool->getItems(['a', 'b']));
         $this->assertTrue($items['a']->isHit());
         $this->assertFalse($items['b']->isHit());
 
         $span = $this->telemetry->span('cache get_multiple');
-        $this->assertSame(2, $span->getAttributes()->get('cache.keys_count'));
-        $this->assertSame(1, $span->getAttributes()->get('cache.hits'));
+        $cacheKeysCount = $span->getAttributes()->get('cache.keys_count');
+        $this->assertSame(2, $cacheKeysCount);
+        $cacheHits = $span->getAttributes()->get('cache.hits');
+        $this->assertSame(1, $cacheHits);
 
         $this->assertTrue($pool->delete('a'));
         $this->assertTrue($pool->deleteItems(['a', 'b']));
@@ -160,10 +149,12 @@ class TracingCachePoolTest extends TestCase
     public function testDeferredSaveAndCommit(): void
     {
         $pool = $this->createPool();
-        $pool->saveDeferred($pool->getItem('d')->set('v'));
+        $item = $pool->getItem('d')->set('v');
+        $pool->saveDeferred($item);
         $this->assertTrue($pool->commit());
+        $isHit = $pool->getItem('d')->isHit();
 
-        $this->assertTrue($pool->getItem('d')->isHit());
+        $this->assertTrue($isHit);
         $this->assertNotNull($this->telemetry->findSpan('cache commit'));
     }
 
@@ -183,7 +174,8 @@ class TracingCachePoolTest extends TestCase
     public function testPruneAndResetAreDelegated(): void
     {
         $directory = sys_get_temp_dir() . '/otel_cache_prune_' . uniqid();
-        $pool = $this->createPool(new FilesystemAdapter('', 0, $directory));
+        $filesystemAdapter = new FilesystemAdapter('', 0, $directory);
+        $pool = $this->createPool($filesystemAdapter);
 
         $pool->get('k', static fn (): string => 'v');
         $this->assertTrue($pool->prune());
@@ -197,8 +189,9 @@ class TracingCachePoolTest extends TestCase
     public function testPruneWithoutPruneableInner(): void
     {
         $inner = $this->createStub(AdapterInterface::class);
+        $pruned = $this->createPool($inner)->prune();
 
-        $this->assertFalse($this->createPool($inner)->prune());
+        $this->assertFalse($pruned);
     }
 
     public function testContractsMethodsThrowForPsr6(): void
@@ -207,13 +200,6 @@ class TracingCachePoolTest extends TestCase
 
         $this->expectException(BadMethodCallException::class);
         $pool->get('k', static fn (): string => 'v');
-    }
-
-    private function failingCallback(): Closure
-    {
-        return static function (): string {
-            throw new RuntimeException('backend down');
-        };
     }
 
     public function testCallbackExceptionIsRecorded(): void
@@ -228,8 +214,10 @@ class TracingCachePoolTest extends TestCase
         }
 
         $span = $this->telemetry->span('cache get');
-        $this->assertSame(StatusCode::STATUS_ERROR, $span->getStatus()->getCode());
-        $this->assertSame(RuntimeException::class, $span->getAttributes()->get('error.type'));
+        $code = $span->getStatus()->getCode();
+        $this->assertSame(StatusCode::STATUS_ERROR, $code);
+        $errorType = $span->getAttributes()->get('error.type');
+        $this->assertSame(RuntimeException::class, $errorType);
         $this->assertCount(1, $this->metrics->errors);
     }
 
@@ -247,7 +235,8 @@ class TracingCachePoolTest extends TestCase
         $pool->get('public_x', static fn (): string => 'v');
 
         $this->assertCount(1, $this->telemetry->spans());
-        $this->assertSame('public_x', $this->telemetry->spans()[0]->getAttributes()->get('cache.key'));
+        $cacheKey = $this->telemetry->spans()[0]->getAttributes()->get('cache.key');
+        $this->assertSame('public_x', $cacheKey);
     }
 
     public function testSpanNameHandler(): void
@@ -262,5 +251,32 @@ class TracingCachePoolTest extends TestCase
         $this->createPool(nameHandlers: [$handler])->get('user_42', static fn (): int => 1);
 
         $this->assertSame(['cache get user'], $this->telemetry->spanNames());
+    }
+
+    /**
+     * @param array<int, object> $nameHandlers
+     * @param array<int, object> $ignores
+     */
+    private function createPool(
+        ?AdapterInterface $inner = null,
+        array $nameHandlers = [],
+        array $ignores = [],
+    ): TracingCachePool {
+        /** @var iterable<CacheSpanNameHandlerInterface> $nameHandlers */
+        /** @var iterable<CacheTraceIgnoreInterface> $ignores */
+        return new TracingCachePool(
+            inner: $inner ?? new ArrayAdapter,
+            instrumentation: ScopedInstrumentation::create(TracingCachePool::INSTRUMENTATION_NAME),
+            cacheSpanNameHandlers: $nameHandlers,
+            cacheTraceIgnores: $ignores,
+            cacheMetrics: $this->metrics,
+        );
+    }
+
+    private function failingCallback(): Closure
+    {
+        return static function (): string {
+            throw new RuntimeException('backend down');
+        };
     }
 }

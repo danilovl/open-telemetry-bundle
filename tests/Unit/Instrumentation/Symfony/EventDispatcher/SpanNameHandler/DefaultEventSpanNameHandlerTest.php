@@ -38,7 +38,7 @@ class DefaultEventSpanNameHandlerTest extends TestCase
         $this->assertSame('event.dispatch Request', $result);
     }
 
-    public function testProcessReturnsSpanNameWhenShortNameEmpty(): void
+    public function testEmptyShortNameKeepsSpanName(): void
     {
         $event = new stdClass;
         $result = $this->handler->process('fallback', $event);

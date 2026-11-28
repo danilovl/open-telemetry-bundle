@@ -87,7 +87,8 @@ class RecordingSpan extends Span
     public function setAttributes(iterable $attributes): SpanInterface
     {
         foreach ($attributes as $key => $value) {
-            $this->attributes[(string) $key] = $value;
+            $keyString = (string) $key;
+            $this->attributes[$keyString] = $value;
         }
 
         return $this;

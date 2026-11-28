@@ -21,21 +21,6 @@ class ConfigurationTest extends TestCase
         $this->configuration = new Configuration;
     }
 
-    /**
-     * @param array<int, array<string, mixed>> $configs
-     * @return array{
-     *   service: array{namespace: string|null, name: string|null, version: string|null, environment: string|null},
-     *   instrumentation: array<string, array<string, mixed>>
-     * }
-     */
-    private function process(array $configs = []): array
-    {
-        /** @var array{service: array{namespace: string|null, name: string|null, version: string|null, environment: string|null}, instrumentation: array<string, array<string, mixed>>} $result */
-        $result = $this->processor->processConfiguration($this->configuration, $configs);
-
-        return $result;
-    }
-
     public function testAlias(): void
     {
         $this->assertSame('danilovl_open_telemetry', Configuration::ALIAS);
@@ -124,7 +109,7 @@ class ConfigurationTest extends TestCase
     }
 
     #[DataProvider('provideDefaultSpanNameHandlerNodes')]
-    public function testDefaultSpanNameHandlerEnabledByDefault(string $key): void
+    public function testSpanNameHandlerEnabledByDefault(string $key): void
     {
         $config = $this->process();
 
@@ -141,7 +126,7 @@ class ConfigurationTest extends TestCase
         $this->assertFalse($config['instrumentation'][$key]['default_span_name_handler_enabled']);
     }
 
-    public function testMessengerLongRunningCommandEnabledByDefault(): void
+    public function testLongRunningCommandOnByDefault(): void
     {
         $config = $this->process();
 
@@ -198,7 +183,7 @@ class ConfigurationTest extends TestCase
         }
     }
 
-    public function testGetConfigTreeBuilderReturnsTreeBuilder(): void
+    public function testConfigTreeBuilderReturned(): void
     {
         $treeBuilder = $this->configuration->getConfigTreeBuilder();
 
@@ -259,5 +244,20 @@ class ConfigurationTest extends TestCase
     {
         yield 'doctrine' => ['doctrine'];
         yield 'events' => ['events'];
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $configs
+     * @return array{
+     *   service: array{namespace: string|null, name: string|null, version: string|null, environment: string|null},
+     *   instrumentation: array<string, array<string, mixed>>
+     * }
+     */
+    private function process(array $configs = []): array
+    {
+        /** @var array{service: array{namespace: string|null, name: string|null, version: string|null, environment: string|null}, instrumentation: array<string, array<string, mixed>>} $result */
+        $result = $this->processor->processConfiguration($this->configuration, $configs);
+
+        return $result;
     }
 }

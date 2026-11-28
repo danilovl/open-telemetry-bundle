@@ -35,17 +35,12 @@ final class InstrumentationFilteringLogRecordExporter implements SdkLogRecordExp
         }
 
         $items = is_array($batch) ? $batch : iterator_to_array($batch);
+        $supportedItems = array_filter($items, static function (ReadableLogRecord $record) use ($supported): bool {
+            $instrumentationName = $record->getInstrumentationScope()->getName();
 
-        $filtered = array_values(
-            array_filter(
-                $items,
-                static fn (ReadableLogRecord $record): bool => in_array(
-                    $record->getInstrumentationScope()->getName(),
-                    $supported,
-                    true
-                )
-            )
-        );
+            return in_array($instrumentationName, $supported, true);
+        });
+        $filtered = array_values($supportedItems);
 
         return $this->inner->export($filtered, $cancellation);
     }

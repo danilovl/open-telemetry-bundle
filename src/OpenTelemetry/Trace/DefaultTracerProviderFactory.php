@@ -38,14 +38,16 @@ final readonly class DefaultTracerProviderFactory implements TracerProviderFacto
         if (Sdk::isDisabled()) {
             return new NoopTracerProvider;
         }
+        $sampler = new SamplerFactory()->create();
 
         $builder = TracerProvider::builder()
             ->setResource($this->resourceInfoFactory->createResource())
-            ->setSampler(new SamplerFactory()->create());
+            ->setSampler($sampler);
 
         $defaultExporter = $this->createDefaultExporter();
         if ($defaultExporter !== null) {
-            $builder->addSpanProcessor(new SpanProcessorFactory()->create($defaultExporter));
+            $defaultSpanProcessor = new SpanProcessorFactory()->create($defaultExporter);
+            $builder->addSpanProcessor($defaultSpanProcessor);
         }
 
         foreach ($processors as $spanProcessor) {
@@ -56,8 +58,9 @@ final readonly class DefaultTracerProviderFactory implements TracerProviderFacto
             $wrappedExporter = $spanExporter instanceof TraceSpanExporterInterface
                 ? new InstrumentationFilteringSpanExporter($spanExporter)
                 : $spanExporter;
+            $batchSpanProcessor = new BatchSpanProcessor($wrappedExporter, SystemClock::create());
 
-            $builder->addSpanProcessor(new BatchSpanProcessor($wrappedExporter, SystemClock::create()));
+            $builder->addSpanProcessor($batchSpanProcessor);
         }
 
         return $builder->build();

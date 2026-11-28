@@ -43,52 +43,6 @@ class HttpMetricsAndTracingFlagsTest extends TestCase
         self::$kernel->shutdown();
     }
 
-    private function handle(string $uri): void
-    {
-        $request = Request::create($uri);
-        $response = self::$kernel->handle($request);
-        self::$kernel->terminate($request, $response);
-    }
-
-    /**
-     * The flush at kernel.terminate already exports, so points are spread over exports.
-     *
-     * @return array<string, list<HistogramDataPoint|NumberDataPoint>>
-     */
-    private function collectDataPoints(): array
-    {
-        /** @var InMemoryMeterProviderFactory $factory */
-        $factory = self::$kernel->getContainer()->get(DefaultMeterProviderFactory::class);
-        $factory->reader->collect();
-
-        $points = [];
-        foreach ($factory->exporter->collect(true) as $metric) {
-            $data = $metric->data;
-            $this->assertTrue($data instanceof Histogram || $data instanceof Sum || $data instanceof Gauge);
-            $this->assertTrue($metric->name !== 'http.server.request.duration' || $data instanceof Histogram);
-
-            foreach ($data->dataPoints as $point) {
-                $points[$metric->name][] = $point;
-            }
-        }
-
-        return $points;
-    }
-
-    /**
-     * @return list<ImmutableSpan>
-     */
-    private function spans(): array
-    {
-        /** @var InMemoryTracerProviderFactory $factory */
-        $factory = self::$kernel->getContainer()->get(DefaultTracerProviderFactory::class);
-
-        /** @var list<ImmutableSpan> $spans */
-        $spans = array_values($factory->exporter->getSpans());
-
-        return $spans;
-    }
-
     public function testServerMetricsOnceWithoutTracing(): void
     {
         $this->collectDataPoints();
@@ -120,5 +74,53 @@ class HttpMetricsAndTracingFlagsTest extends TestCase
         $kinds = array_map(static fn (ImmutableSpan $span): int => $span->getKind(), $this->spans());
         $this->assertNotContains(SpanKind::KIND_SERVER, $kinds);
         $this->assertNotEmpty(array_filter($this->spans(), static fn (ImmutableSpan $s): bool => $s->getName() === 'cache get'));
+    }
+
+    private function handle(string $uri): void
+    {
+        $request = Request::create($uri);
+        $response = self::$kernel->handle($request);
+        self::$kernel->terminate($request, $response);
+    }
+
+    /**
+     * The flush at kernel.terminate already exports, so points are spread over exports.
+     *
+     * @return array<string, list<HistogramDataPoint|NumberDataPoint>>
+     */
+    private function collectDataPoints(): array
+    {
+        /** @var InMemoryMeterProviderFactory $factory */
+        $factory = self::$kernel->getContainer()->get(DefaultMeterProviderFactory::class);
+        $factory->reader->collect();
+
+        $points = [];
+        $metrics = $factory->exporter->collect(true);
+        foreach ($metrics as $metric) {
+            $data = $metric->data;
+            $this->assertTrue($data instanceof Histogram || $data instanceof Sum || $data instanceof Gauge);
+            $this->assertTrue($metric->name !== 'http.server.request.duration' || $data instanceof Histogram);
+
+            foreach ($data->dataPoints as $point) {
+                $name = $metric->name;
+                $points[$name][] = $point;
+            }
+        }
+
+        return $points;
+    }
+
+    /**
+     * @return list<ImmutableSpan>
+     */
+    private function spans(): array
+    {
+        /** @var InMemoryTracerProviderFactory $factory */
+        $factory = self::$kernel->getContainer()->get(DefaultTracerProviderFactory::class);
+
+        /** @var list<ImmutableSpan> $spans */
+        $spans = array_values($factory->exporter->getSpans());
+
+        return $spans;
     }
 }

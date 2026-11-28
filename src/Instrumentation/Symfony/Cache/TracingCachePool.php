@@ -82,7 +82,9 @@ class TracingCachePool implements AdapterInterface, CacheInterface, NamespacedPo
     public function get(string $key, callable $callback, ?float $beta = null, ?array &$metadata = null): mixed
     {
         if (!$this->inner instanceof CacheInterface) {
-            throw new BadMethodCallException(sprintf('Cannot call "%s::get()": this class doesn\'t implement "%s".', get_debug_type($this->inner), CacheInterface::class));
+            $message = sprintf('Cannot call "%s::get()": this class doesn\'t implement "%s".', get_debug_type($this->inner), CacheInterface::class);
+
+            throw new BadMethodCallException($message);
         }
 
         $inner = $this->inner;
@@ -132,10 +134,11 @@ class TracingCachePool implements AdapterInterface, CacheInterface, NamespacedPo
      */
     public function getItems(array $keys = []): iterable
     {
+        $slice = array_slice($keys, 0, 10);
         /** @var iterable<string, CacheItem> $items */
         $items = $this->trace(
             operation: 'get_multiple',
-            key: implode(',', array_slice($keys, 0, 10)),
+            key: implode(',', $slice),
             call: fn (): array => iterator_to_array($this->inner->getItems($keys)),
             onSuccess: static function (SpanInterface $span, float $durationMs, mixed $result) use ($keys): void {
                 $hits = 0;
@@ -166,7 +169,9 @@ class TracingCachePool implements AdapterInterface, CacheInterface, NamespacedPo
     public function delete(string $key): bool
     {
         if (!$this->inner instanceof CacheInterface) {
-            throw new BadMethodCallException(sprintf('Cannot call "%s::delete()": this class doesn\'t implement "%s".', get_debug_type($this->inner), CacheInterface::class));
+            $message = sprintf('Cannot call "%s::delete()": this class doesn\'t implement "%s".', get_debug_type($this->inner), CacheInterface::class);
+
+            throw new BadMethodCallException($message);
         }
 
         $inner = $this->inner;
@@ -184,7 +189,9 @@ class TracingCachePool implements AdapterInterface, CacheInterface, NamespacedPo
      */
     public function deleteItems(array $keys): bool
     {
-        return (bool) $this->trace('delete_multiple', implode(',', array_slice($keys, 0, 10)), fn (): bool => $this->inner->deleteItems($keys));
+        $slice = array_slice($keys, 0, 10);
+
+        return (bool) $this->trace('delete_multiple', implode(',', $slice), fn (): bool => $this->inner->deleteItems($keys));
     }
 
     public function save(CacheItemInterface $item): bool
@@ -221,7 +228,9 @@ class TracingCachePool implements AdapterInterface, CacheInterface, NamespacedPo
     public function withSubNamespace(string $namespace): static
     {
         if (!$this->inner instanceof NamespacedPoolInterface) {
-            throw new BadMethodCallException(sprintf('Cannot call "%s::withSubNamespace()": this class doesn\'t implement "%s".', get_debug_type($this->inner), NamespacedPoolInterface::class));
+            $message = sprintf('Cannot call "%s::withSubNamespace()": this class doesn\'t implement "%s".', get_debug_type($this->inner), NamespacedPoolInterface::class);
+
+            throw new BadMethodCallException($message);
         }
 
         $clone = clone $this;
@@ -248,7 +257,8 @@ class TracingCachePool implements AdapterInterface, CacheInterface, NamespacedPo
         }
 
         foreach ($this->cacheTraceIgnores as $cacheTraceIgnore) {
-            if ($cacheTraceIgnore->shouldIgnore($spanName, $key)) {
+            $shouldIgnore = $cacheTraceIgnore->shouldIgnore($spanName, $key);
+            if ($shouldIgnore) {
                 return $call();
             }
         }

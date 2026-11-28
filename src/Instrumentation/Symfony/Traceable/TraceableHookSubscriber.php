@@ -187,7 +187,8 @@ final class TraceableHookSubscriber implements EventSubscriberInterface
         }
 
         foreach ($this->traceableTraceIgnores as $traceableTraceIgnore) {
-            if ($traceableTraceIgnore->shouldIgnore($spanName, $context)) {
+            $shouldIgnore = $traceableTraceIgnore->shouldIgnore($spanName, $context);
+            if ($shouldIgnore) {
                 self::$stacks[$key][] = null;
 
                 return;
@@ -270,9 +271,12 @@ final class TraceableHookSubscriber implements EventSubscriberInterface
     /** @internal tests only */
     public function getOpenSpanCount(): int
     {
-        return array_sum(array_map(
-            static fn (array $frames): int => count(array_filter($frames, static fn (?array $frame): bool => $frame !== null)),
-            self::$stacks
-        ));
+        $mapped = array_map(static function (array $frames): int {
+            $openFrames = array_filter($frames, static fn (?array $frame): bool => $frame !== null);
+
+            return count($openFrames);
+        }, self::$stacks);
+
+        return array_sum($mapped);
     }
 }

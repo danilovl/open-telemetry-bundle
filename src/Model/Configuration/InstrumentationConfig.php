@@ -84,6 +84,8 @@ final readonly class InstrumentationConfig
 
     public function getByKey(string $key): BaseInstrumentationConfig
     {
+        $message = sprintf('Unknown instrumentation key: "%s".', $key);
+
         return match ($key) {
             'http_server' => $this->httpServer,
             'messenger' => $this->messenger,
@@ -98,7 +100,7 @@ final readonly class InstrumentationConfig
             'events' => $this->events,
             'async' => $this->async,
             'http_client' => $this->httpClient,
-            default => throw new InvalidArgumentException(sprintf('Unknown instrumentation key: "%s".', $key))
+            default => throw new InvalidArgumentException($message)
         };
     }
 }

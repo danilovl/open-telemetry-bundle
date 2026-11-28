@@ -16,7 +16,8 @@ final class SpyHookFunction
     {
         $spy = new self;
         HookRegistry::setHookFunction(static function (string $class, string $method, Closure $pre, Closure $post) use ($spy): void {
-            $spy->hooks[$class . '::' . $method][] = ['pre' => $pre, 'post' => $post];
+            $key = $class . '::' . $method;
+            $spy->hooks[$key][] = ['pre' => $pre, 'post' => $post];
         });
 
         return $spy;
@@ -45,11 +46,13 @@ final class SpyHookFunction
         ?Throwable $exception = null,
         mixed $object = null,
     ): void {
-        foreach ($this->hooks[$class . '::' . $method] ?? [] as $hook) {
+        $key = $class . '::' . $method;
+        foreach ($this->hooks[$key] ?? [] as $hook) {
             ($hook['pre'])($object, $params, $class, $method, null, null);
         }
+        $key = $class . '::' . $method;
 
-        foreach (array_reverse($this->hooks[$class . '::' . $method] ?? []) as $hook) {
+        foreach (array_reverse($this->hooks[$key] ?? []) as $hook) {
             ($hook['post'])($object, $params, $return, $exception);
         }
     }

@@ -91,7 +91,8 @@ final readonly class TracingEventDispatcher implements EventDispatcherInterface
         }
 
         foreach ($this->eventTraceIgnores as $eventTraceIgnore) {
-            if ($eventTraceIgnore->shouldIgnore($spanName, $event, $eventName)) {
+            $shouldIgnore = $eventTraceIgnore->shouldIgnore($spanName, $event, $eventName);
+            if ($shouldIgnore) {
                 return $this->inner->dispatch($event, $eventName);
             }
         }

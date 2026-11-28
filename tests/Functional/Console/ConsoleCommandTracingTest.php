@@ -27,6 +27,11 @@ class ConsoleCommandTracingTest extends TestCase
         static::$kernel->boot();
     }
 
+    public static function tearDownAfterClass(): void
+    {
+        static::$kernel->shutdown();
+    }
+
     protected function setUp(): void
     {
         /** @var RecordingTracerProviderFactory $factory */
@@ -34,11 +39,6 @@ class ConsoleCommandTracingTest extends TestCase
 
         $this->provider = $factory->getProvider();
         $this->provider->reset();
-    }
-
-    private function findSpan(string $name): ?RecordingSpan
-    {
-        return array_find($this->provider->getSpans(), static fn (RecordingSpan $span): bool => $span->getName() === $name);
     }
 
     public function testConsoleCommandTraceableSpan(): void
@@ -142,8 +142,8 @@ class ConsoleCommandTracingTest extends TestCase
         $this->assertNull($consoleSpan, 'Console span for "messenger:consume" should be ignored');
     }
 
-    public static function tearDownAfterClass(): void
+    private function findSpan(string $name): ?RecordingSpan
     {
-        static::$kernel->shutdown();
+        return array_find($this->provider->getSpans(), static fn (RecordingSpan $span): bool => $span->getName() === $name);
     }
 }

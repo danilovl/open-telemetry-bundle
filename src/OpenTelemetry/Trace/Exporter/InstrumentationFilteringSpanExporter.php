@@ -33,17 +33,12 @@ final class InstrumentationFilteringSpanExporter implements SpanExporterInterfac
         }
 
         $items = is_array($batch) ? $batch : iterator_to_array($batch);
+        $supportedItems = array_filter($items, static function (SpanDataInterface $span) use ($supported): bool {
+            $instrumentationName = $span->getInstrumentationScope()->getName();
 
-        $filtered = array_values(
-            array_filter(
-                $items,
-                static fn (SpanDataInterface $span): bool => in_array(
-                    $span->getInstrumentationScope()->getName(),
-                    $supported,
-                    true
-                )
-            )
-        );
+            return in_array($instrumentationName, $supported, true);
+        });
+        $filtered = array_values($supportedItems);
 
         return $this->inner->export($filtered, $cancellation);
     }

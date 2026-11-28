@@ -40,58 +40,10 @@ class HttpTracingMiddlewareTest extends TestCase
         $this->metrics = new SpyHttpClientMetrics;
     }
 
-    /**
-     * @param MockResponse|callable(): MockResponse $response
-     * @param array<int, object> $nameHandlers
-     * @param array<int, object> $ignores
-     * @param array<int, object> $providers
-     */
-    private function createClient(
-        MockResponse|callable $response,
-        array $nameHandlers = [],
-        array $ignores = [],
-        array $providers = [],
-        bool $tracingEnabled = true,
-    ): HttpTracingMiddleware {
-        $inner = new MockHttpClient(function (string $method, string $url, array $options) use ($response): MockResponse {
-            $this->capturedOptions = $options;
-
-            return is_callable($response) ? $response() : $response;
-        });
-
-        /** @var iterable<HttpClientSpanNameHandlerInterface> $nameHandlers */
-        /** @var iterable<HttpClientTraceIgnoreInterface> $ignores */
-        /** @var iterable<HttpClientAttributeProviderInterface> $providers */
-        return new HttpTracingMiddleware(
-            client: $inner,
-            instrumentation: ScopedInstrumentation::create(HttpTracingMiddleware::INSTRUMENTATION_NAME, $tracingEnabled),
-            httpClientAttributeProviders: $providers,
-            httpClientSpanNameHandlers: $nameHandlers,
-            httpClientTraceIgnores: $ignores,
-            httpClientMetrics: $this->metrics,
-        );
-    }
-
-    private function onlySpan(): ImmutableSpan
-    {
-        $spans = $this->telemetry->spans();
-        $this->assertCount(1, $spans, 'Expected exactly one exported span: ' . implode(', ', $this->telemetry->spanNames()));
-
-        return $spans[0];
-    }
-
-    private function sentHeader(string $name): ?string
-    {
-        /** @var array<string, list<string>> $headers */
-        $headers = $this->capturedOptions['normalized_headers'] ?? [];
-        $line = $headers[mb_strtolower($name)][0] ?? null;
-
-        return $line === null ? null : mb_trim(explode(':', $line, 2)[1]);
-    }
-
     public function testSuccessfulRequestCreatesClientSpan(): void
     {
-        $client = $this->createClient(new MockResponse('ok', ['http_code' => 200]));
+        $mockResponse = new MockResponse('ok', ['http_code' => 200]);
+        $client = $this->createClient($mockResponse);
 
         $response = $client->request('GET', 'https://api.example.com:8443/users?page=2');
         $this->assertSame('ok', $response->getContent());
@@ -101,13 +53,15 @@ class HttpTracingMiddlewareTest extends TestCase
 
         $this->assertSame('GET', $span->getName(), 'Semantic conventions: client span name is the method only');
         $this->assertSame(SpanKind::KIND_CLIENT, $span->getKind());
-        $this->assertSame(HttpTracingMiddleware::INSTRUMENTATION_NAME, $span->getInstrumentationScope()->getName());
+        $name = $span->getInstrumentationScope()->getName();
+        $this->assertSame(HttpTracingMiddleware::INSTRUMENTATION_NAME, $name);
         $this->assertSame('GET', $attributes['http.request.method']);
         $this->assertSame('https://api.example.com:8443/users?page=2', $attributes['url.full']);
         $this->assertSame('api.example.com', $attributes['server.address']);
         $this->assertSame(8_443, $attributes['server.port']);
         $this->assertSame(200, $attributes['http.response.status_code']);
-        $this->assertNotSame(StatusCode::STATUS_ERROR, $span->getStatus()->getCode());
+        $code = $span->getStatus()->getCode();
+        $this->assertNotSame(StatusCode::STATUS_ERROR, $code);
         $this->assertTrue($span->hasEnded());
 
         $this->assertCount(1, $this->metrics->requests);
@@ -118,8 +72,9 @@ class HttpTracingMiddlewareTest extends TestCase
     {
         $client = $this->createClient(new MockResponse('ok'));
         $client->request('GET', 'http://example.com/')->getContent();
+        $serverPort = $this->onlySpan()->getAttributes()->get('server.port');
 
-        $this->assertSame(80, $this->onlySpan()->getAttributes()->get('server.port'));
+        $this->assertSame(80, $serverPort);
     }
 
     public function testTraceContextInjected(): void
@@ -129,9 +84,11 @@ class HttpTracingMiddlewareTest extends TestCase
 
         $span = $this->onlySpan();
         $traceparent = $this->sentHeader('traceparent');
+        $traceFlags = $span->getContext()->getTraceFlags();
+        $expectedTraceparent = sprintf('00-%s-%s-%02x', $span->getTraceId(), $span->getSpanId(), $traceFlags);
 
         $this->assertSame(
-            sprintf('00-%s-%s-%02x', $span->getTraceId(), $span->getSpanId(), $span->getContext()->getTraceFlags()),
+            $expectedTraceparent,
             $traceparent,
             'Downstream service must receive the client span as parent'
         );
@@ -160,8 +117,10 @@ class HttpTracingMiddlewareTest extends TestCase
         }
 
         $client = $this->telemetry->span('GET');
-        $this->assertSame($parent->getContext()->getTraceId(), $client->getTraceId());
-        $this->assertSame($parent->getContext()->getSpanId(), $client->getParentSpanId());
+        $traceId = $parent->getContext()->getTraceId();
+        $this->assertSame($traceId, $client->getTraceId());
+        $spanId = $parent->getContext()->getSpanId();
+        $this->assertSame($spanId, $client->getParentSpanId());
     }
 
     public function testSensitiveDataIsRedactedFromUrl(): void
@@ -178,31 +137,39 @@ class HttpTracingMiddlewareTest extends TestCase
 
     public function testServerErrorMarksSpanAsError(): void
     {
-        $client = $this->createClient(new MockResponse('boom', ['http_code' => 503]));
+        $mockResponse = new MockResponse('boom', ['http_code' => 503]);
+        $client = $this->createClient($mockResponse);
         $response = $client->request('GET', 'https://example.com/');
 
         $this->assertSame(503, $response->getStatusCode());
         $response->getContent(false);
 
         $span = $this->onlySpan();
-        $this->assertSame(StatusCode::STATUS_ERROR, $span->getStatus()->getCode());
-        $this->assertSame('503', $span->getAttributes()->get('error.type'));
-        $this->assertSame(503, $span->getAttributes()->get('http.response.status_code'));
+        $code = $span->getStatus()->getCode();
+        $this->assertSame(StatusCode::STATUS_ERROR, $code);
+        $errorType = $span->getAttributes()->get('error.type');
+        $this->assertSame('503', $errorType);
+        $httpResponseStatusCode = $span->getAttributes()->get('http.response.status_code');
+        $this->assertSame(503, $httpResponseStatusCode);
     }
 
     public function testClientErrorIsNotASpanError(): void
     {
-        $client = $this->createClient(new MockResponse('nope', ['http_code' => 404]));
+        $mockResponse = new MockResponse('nope', ['http_code' => 404]);
+        $client = $this->createClient($mockResponse);
         $client->request('GET', 'https://example.com/')->getContent(false);
 
         $span = $this->onlySpan();
-        $this->assertNotSame(StatusCode::STATUS_ERROR, $span->getStatus()->getCode());
-        $this->assertSame(404, $span->getAttributes()->get('http.response.status_code'));
+        $code = $span->getStatus()->getCode();
+        $this->assertNotSame(StatusCode::STATUS_ERROR, $code);
+        $httpResponseStatusCode = $span->getAttributes()->get('http.response.status_code');
+        $this->assertSame(404, $httpResponseStatusCode);
     }
 
     public function testTransportErrorEndsSpanWithError(): void
     {
-        $client = $this->createClient(new MockResponse('', ['error' => 'Connection refused']));
+        $mockResponse = new MockResponse('', ['error' => 'Connection refused']);
+        $client = $this->createClient($mockResponse);
         $response = $client->request('GET', 'https://down.example.com/');
 
         try {
@@ -213,10 +180,13 @@ class HttpTracingMiddlewareTest extends TestCase
 
         $span = $this->onlySpan();
         $this->assertTrue($span->hasEnded(), 'Span must be ended on transport errors (timeouts, DNS, refused)');
-        $this->assertSame(StatusCode::STATUS_ERROR, $span->getStatus()->getCode());
-        $this->assertSame(TransportException::class, $span->getAttributes()->get('error.type'));
+        $code = $span->getStatus()->getCode();
+        $this->assertSame(StatusCode::STATUS_ERROR, $code);
+        $errorType = $span->getAttributes()->get('error.type');
+        $this->assertSame(TransportException::class, $errorType);
         $this->assertCount(1, $span->getEvents(), 'Exception event expected');
-        $this->assertSame('exception', $span->getEvents()[0]->getName());
+        $name = $span->getEvents()[0]->getName();
+        $this->assertSame('exception', $name);
 
         $this->assertCount(1, $this->metrics->errors);
         $this->assertCount(0, $this->metrics->requests);
@@ -241,7 +211,8 @@ class HttpTracingMiddlewareTest extends TestCase
         }
 
         $span = $this->onlySpan();
-        $this->assertSame(StatusCode::STATUS_ERROR, $span->getStatus()->getCode());
+        $code = $span->getStatus()->getCode();
+        $this->assertSame(StatusCode::STATUS_ERROR, $code);
         $this->assertCount(1, $this->metrics->errors);
     }
 
@@ -254,8 +225,9 @@ class HttpTracingMiddlewareTest extends TestCase
         foreach (['a', 'b', 'c'] as $path) {
             $responses[] = $client->request('GET', 'https://example.com/' . $path);
         }
+        $chunks = $client->stream($responses);
 
-        foreach ($client->stream($responses) as $response => $chunk) {
+        foreach ($chunks as $response => $chunk) {
             if ($chunk->isLast()) {
                 $response->getContent();
             }
@@ -263,7 +235,8 @@ class HttpTracingMiddlewareTest extends TestCase
 
         $spans = $this->telemetry->spans();
         $this->assertCount(3, $spans);
-        $this->assertCount(3, array_unique(array_map(static fn (ImmutableSpan $s): string => $s->getSpanId(), $spans)));
+        $mapped = array_map(static fn (ImmutableSpan $s): string => $s->getSpanId(), $spans);
+        $this->assertCount(3, array_unique($mapped));
         $this->assertCount(3, $this->metrics->requests);
     }
 
@@ -279,8 +252,9 @@ class HttpTracingMiddlewareTest extends TestCase
         $this->createClient(new MockResponse('ok'), nameHandlers: [$handler])
             ->request('GET', 'https://example.com/health')
             ->getContent();
+        $name = $this->onlySpan()->getName();
 
-        $this->assertSame('GET /health', $this->onlySpan()->getName());
+        $this->assertSame('GET /health', $name);
     }
 
     public function testIgnoredRequestNotTraced(): void
@@ -334,11 +308,65 @@ class HttpTracingMiddlewareTest extends TestCase
         }
 
         $this->assertSame(['parent'], $this->telemetry->spanNames(), 'No client span when tracing is disabled');
+        $traceId = $parent->getContext()->getTraceId();
+        $spanId = $parent->getContext()->getSpanId();
+        $traceFlags = $parent->getContext()->getTraceFlags();
+        $traceparent = sprintf('00-%s-%s-%02x', $traceId, $spanId, $traceFlags);
         $this->assertSame(
-            sprintf('00-%s-%s-%02x', $parent->getContext()->getTraceId(), $parent->getContext()->getSpanId(), $parent->getContext()->getTraceFlags()),
+            $traceparent,
             $this->sentHeader('traceparent'),
             'Trace context of the parent must still be propagated'
         );
         $this->assertCount(1, $this->metrics->requests, 'Metrics keep working when tracing is disabled');
+    }
+
+    /**
+     * @param MockResponse|callable(): MockResponse $response
+     * @param array<int, object> $nameHandlers
+     * @param array<int, object> $ignores
+     * @param array<int, object> $providers
+     */
+    private function createClient(
+        MockResponse|callable $response,
+        array $nameHandlers = [],
+        array $ignores = [],
+        array $providers = [],
+        bool $tracingEnabled = true,
+    ): HttpTracingMiddleware {
+        $inner = new MockHttpClient(function (string $method, string $url, array $options) use ($response): MockResponse {
+            $this->capturedOptions = $options;
+
+            return is_callable($response) ? $response() : $response;
+        });
+
+        /** @var iterable<HttpClientSpanNameHandlerInterface> $nameHandlers */
+        /** @var iterable<HttpClientTraceIgnoreInterface> $ignores */
+        /** @var iterable<HttpClientAttributeProviderInterface> $providers */
+        return new HttpTracingMiddleware(
+            client: $inner,
+            instrumentation: ScopedInstrumentation::create(HttpTracingMiddleware::INSTRUMENTATION_NAME, $tracingEnabled),
+            httpClientAttributeProviders: $providers,
+            httpClientSpanNameHandlers: $nameHandlers,
+            httpClientTraceIgnores: $ignores,
+            httpClientMetrics: $this->metrics,
+        );
+    }
+
+    private function onlySpan(): ImmutableSpan
+    {
+        $spans = $this->telemetry->spans();
+        $this->assertCount(1, $spans, 'Expected exactly one exported span: ' . implode(', ', $this->telemetry->spanNames()));
+
+        return $spans[0];
+    }
+
+    private function sentHeader(string $name): ?string
+    {
+        /** @var array<string, list<string>> $headers */
+        $headers = $this->capturedOptions['normalized_headers'] ?? [];
+        $mbStrtolower = mb_strtolower($name);
+        $line = $headers[$mbStrtolower][0] ?? null;
+
+        return $line === null ? null : mb_trim(explode(':', $line, 2)[1]);
     }
 }

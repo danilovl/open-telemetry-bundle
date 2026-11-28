@@ -32,6 +32,40 @@ class TraceableHookSubscriberTest extends TestCase
         SpyHookFunction::uninstall();
     }
 
+    public function testHookedCallCreatesSpan(): void
+    {
+        $subscriber = $this->boot();
+
+        $this->spy->call(self::SERVICE, 'build');
+
+        $span = $this->telemetry->span('report.build');
+        $reportKind = $span->getAttributes()->get('report.kind');
+        $this->assertSame('daily', $reportKind);
+        $this->assertSame(0, $subscriber->getOpenSpanCount());
+    }
+
+    public function testExceptionIsRecorded(): void
+    {
+        $this->boot();
+
+        $this->spy->call(self::SERVICE, 'build', exception: new RuntimeException('boom'));
+        $code = $this->telemetry->span('report.build')->getStatus()->getCode();
+
+        $this->assertSame(StatusCode::STATUS_ERROR, $code);
+    }
+
+    public function testKernelRebootDoesNotDuplicateSpans(): void
+    {
+        $this->boot('old');
+        $this->boot('new');
+
+        $this->assertSame(1, $this->spy->count(self::SERVICE . '::build'));
+
+        $this->spy->call(self::SERVICE, 'build');
+
+        $this->assertSame(['new'], $this->telemetry->spanNames());
+    }
+
     private function boot(?string $name = 'report.build'): TraceableHookSubscriber
     {
         $hook = [
@@ -53,37 +87,5 @@ class TraceableHookSubscriberTest extends TestCase
         $subscriber->initializeHooksForConsole($event);
 
         return $subscriber;
-    }
-
-    public function testHookedCallCreatesSpan(): void
-    {
-        $subscriber = $this->boot();
-
-        $this->spy->call(self::SERVICE, 'build');
-
-        $span = $this->telemetry->span('report.build');
-        $this->assertSame('daily', $span->getAttributes()->get('report.kind'));
-        $this->assertSame(0, $subscriber->getOpenSpanCount());
-    }
-
-    public function testExceptionIsRecorded(): void
-    {
-        $this->boot();
-
-        $this->spy->call(self::SERVICE, 'build', exception: new RuntimeException('boom'));
-
-        $this->assertSame(StatusCode::STATUS_ERROR, $this->telemetry->span('report.build')->getStatus()->getCode());
-    }
-
-    public function testKernelRebootDoesNotDuplicateSpans(): void
-    {
-        $this->boot('old');
-        $this->boot('new');
-
-        $this->assertSame(1, $this->spy->count(self::SERVICE . '::build'));
-
-        $this->spy->call(self::SERVICE, 'build');
-
-        $this->assertSame(['new'], $this->telemetry->spanNames());
     }
 }

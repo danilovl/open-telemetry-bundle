@@ -249,8 +249,9 @@ class OpenTelemetryExtension extends Extension
         InstrumentationConfig $instrumentation,
     ): void {
         $sensitiveQueryParameters = '%' . self::PARAMETER_SENSITIVE_QUERY_PARAMETERS . '%';
+        $isInstrumentationEnabled = $this->isInstrumentationEnabled($instrumentation->httpClient);
 
-        if ($this->isInstrumentationEnabled($instrumentation->httpClient)) {
+        if ($isInstrumentationEnabled) {
             $container
                 ->register(HttpTracingMiddleware::class)
                 ->setAutowired(true)
@@ -258,14 +259,16 @@ class OpenTelemetryExtension extends Extension
                 ->setArgument('$instrumentation', $this->scopeReference('http_client'))
                 ->setArgument('$sensitiveQueryParameters', $sensitiveQueryParameters);
         }
+        $isInstrumentationEnabled = $this->isInstrumentationEnabled($instrumentation->messenger);
 
-        if ($this->isInstrumentationEnabled($instrumentation->messenger)) {
+        if ($isInstrumentationEnabled) {
             $container
                 ->register(MessageBusTracingMiddleware::class)
                 ->setAutowired(true)
                 ->setAutoconfigured(true)
-                ->setArgument('$instrumentation', $this->scopeReference('messenger'))
-                ->addTag('messenger.middleware', ['alias' => 'messenger_tracing']);
+                // no "messenger.middleware" tag: OpenTelemetryCompilerPass adds the middleware to the buses itself,
+                // and since Symfony 8.2 the tag adds it a second time and requires a "bus" attribute
+                ->setArgument('$instrumentation', $this->scopeReference('messenger'));
 
             $container
                 ->register(DefaultMessengerSpanNameHandler::class)
@@ -286,16 +289,18 @@ class OpenTelemetryExtension extends Extension
                     ->addTag(InstrumentationTags::MESSENGER_LONG_RUNNING_COMMAND);
             }
         }
+        $isInstrumentationEnabled = $this->isInstrumentationEnabled($instrumentation->mailer);
 
-        if ($this->isInstrumentationEnabled($instrumentation->mailer)) {
+        if ($isInstrumentationEnabled) {
             $container
                 ->register(MailerTracingSubscriber::class)
                 ->setAutowired(true)
                 ->setAutoconfigured(true)
                 ->setArgument('$instrumentation', $this->scopeReference('mailer'));
         }
+        $isInstrumentationEnabled = $this->isInstrumentationEnabled($instrumentation->twig);
 
-        if ($this->isInstrumentationEnabled($instrumentation->twig)) {
+        if ($isInstrumentationEnabled) {
             $container
                 ->register(TraceableTwigExtension::class)
                 ->setAutowired(true)
@@ -304,8 +309,9 @@ class OpenTelemetryExtension extends Extension
         }
 
         $redisHooksRegistered = false;
+        $isInstrumentationEnabled = $this->isInstrumentationEnabled($instrumentation->redis);
 
-        if ($this->isInstrumentationEnabled($instrumentation->redis)) {
+        if ($isInstrumentationEnabled) {
             $container
                 ->register(PhpRedisHookInstrumentation::class)
                 ->setAutowired(true)
@@ -315,8 +321,9 @@ class OpenTelemetryExtension extends Extension
 
             $redisHooksRegistered = true;
         }
+        $isInstrumentationEnabled = $this->isInstrumentationEnabled($instrumentation->predis);
 
-        if ($this->isInstrumentationEnabled($instrumentation->predis)) {
+        if ($isInstrumentationEnabled) {
             $container
                 ->register(PredisHookInstrumentation::class)
                 ->setAutowired(true)
@@ -333,16 +340,18 @@ class OpenTelemetryExtension extends Extension
                 ->setAutoconfigured(true)
                 ->setArgument('$instrumentations', new TaggedIteratorArgument(self::REDIS_HOOK_TAG));
         }
+        $isInstrumentationEnabled = $this->isInstrumentationEnabled($instrumentation->async);
 
-        if ($this->isInstrumentationEnabled($instrumentation->async)) {
+        if ($isInstrumentationEnabled) {
             $container
                 ->register(AsyncTracingSubscriber::class)
                 ->setAutowired(true)
                 ->setAutoconfigured(true)
                 ->setArgument('$instrumentation', $this->scopeReference('async'));
         }
+        $isInstrumentationEnabled = $this->isInstrumentationEnabled($instrumentation->doctrine);
 
-        if ($this->isInstrumentationEnabled($instrumentation->doctrine)) {
+        if ($isInstrumentationEnabled) {
             $container
                 ->register(TracingDbalMiddleware::class)
                 ->setAutowired(true)
@@ -367,8 +376,9 @@ class OpenTelemetryExtension extends Extension
                     ->addTag(InstrumentationTags::DOCTRINE_SPAN_NAME_HANDLER);
             }
         }
+        $isInstrumentationEnabled = $this->isInstrumentationEnabled($instrumentation->cache);
 
-        if ($this->isInstrumentationEnabled($instrumentation->cache)) {
+        if ($isInstrumentationEnabled) {
             $container
                 ->register(TracingCachePool::class)
                 ->setAutowired(true)
@@ -376,8 +386,9 @@ class OpenTelemetryExtension extends Extension
                 ->setArgument('$instrumentation', $this->scopeReference('cache'))
                 ->setArgument('$poolName', 'cache.app');
         }
+        $isInstrumentationEnabled = $this->isInstrumentationEnabled($instrumentation->events);
 
-        if ($this->isInstrumentationEnabled($instrumentation->events)) {
+        if ($isInstrumentationEnabled) {
             $container
                 ->register(TracingEventDispatcher::class)
                 ->setAutowired(true)
@@ -400,15 +411,17 @@ class OpenTelemetryExtension extends Extension
                     ->addTag(InstrumentationTags::EVENT_SPAN_NAME_HANDLER);
             }
         }
+        $isInstrumentationEnabled = $this->isInstrumentationEnabled($instrumentation->console);
 
-        if ($this->isInstrumentationEnabled($instrumentation->console)) {
+        if ($isInstrumentationEnabled) {
             $container
                 ->register(ConsoleTracingSubscriber::class)
                 ->setAutowired(true)
                 ->setAutoconfigured(true)
                 ->setArgument('$instrumentation', $this->scopeReference('console'));
+            $isInstrumentationEnabled = $this->isInstrumentationEnabled($instrumentation->messenger);
 
-            if ($this->isInstrumentationEnabled($instrumentation->messenger)) {
+            if ($isInstrumentationEnabled) {
                 $container
                     ->register(MessengerConsumeTraceIgnore::class)
                     ->setAutowired(true)
@@ -416,8 +429,9 @@ class OpenTelemetryExtension extends Extension
                     ->addTag(InstrumentationTags::CONSOLE_TRACE_IGNORE);
             }
         }
+        $isInstrumentationEnabled = $this->isInstrumentationEnabled($instrumentation->traceable);
 
-        if ($this->isInstrumentationEnabled($instrumentation->traceable)) {
+        if ($isInstrumentationEnabled) {
             $container
                 ->register(TraceableSubscriber::class)
                 ->setAutowired(true)
@@ -430,8 +444,9 @@ class OpenTelemetryExtension extends Extension
                 ->setAutoconfigured(true)
                 ->setArgument('$instrumentation', $this->scopeReference('traceable'));
         }
+        $isInstrumentationEnabled = $this->isInstrumentationEnabled($instrumentation->httpServer);
 
-        if ($this->isInstrumentationEnabled($instrumentation->httpServer)) {
+        if ($isInstrumentationEnabled) {
             $container
                 ->register(HttpRequestTracingSubscriber::class)
                 ->setAutowired(true)
@@ -464,18 +479,23 @@ class OpenTelemetryExtension extends Extension
         InstrumentationConfig $instrumentation,
     ): void {
         $id = 'danilovl.open_telemetry.cached_instrumentation';
-        if (!$container->hasDefinition($id)) {
-            $container->setDefinition($id, new Definition(CachedInstrumentation::class, ['danilovl/open-telemetry']));
+        $hasDefinition = $container->hasDefinition($id);
+        if (!$hasDefinition) {
+            $cachedInstrumentationDefinition = new Definition(CachedInstrumentation::class, ['danilovl/open-telemetry']);
+            $container->setDefinition($id, $cachedInstrumentationDefinition);
         }
+        $hasDefinition = $container->hasDefinition(CachedInstrumentation::class);
+        $hasAlias = $container->hasAlias(CachedInstrumentation::class);
 
-        if (!$container->hasDefinition(CachedInstrumentation::class) && !$container->hasAlias(CachedInstrumentation::class)) {
+        if (!$hasDefinition && !$hasAlias) {
             $container->setAlias(CachedInstrumentation::class, $id);
         }
 
         foreach (self::INSTRUMENTATION_SCOPES as $key => $scopeName) {
             $scopeId = self::scopeServiceId($key);
+            $hasDefinition = $container->hasDefinition($scopeId);
 
-            if ($container->hasDefinition($scopeId)) {
+            if ($hasDefinition) {
                 continue;
             }
 
@@ -501,7 +521,8 @@ class OpenTelemetryExtension extends Extension
         string $defaultMetricsClass,
         array $extraArguments = [],
     ): void {
-        if (!$container->hasDefinition($serviceId)) {
+        $hasDefinition = $container->hasDefinition($serviceId);
+        if (!$hasDefinition) {
             return;
         }
 
@@ -541,8 +562,9 @@ class OpenTelemetryExtension extends Extension
         array $extraArguments = [],
     ): Reference {
         $defaultMetricsServiceId = self::defaultMetricsServiceId($instrumentationKey);
+        $hasDefinition = $container->hasDefinition($defaultMetricsServiceId);
 
-        if (!$container->hasDefinition($defaultMetricsServiceId)) {
+        if (!$hasDefinition) {
             $defaultMetricsDefinition = new Definition($defaultMetricsClass)
                 ->setAutowired(true)
                 ->setAutoconfigured(true)
@@ -556,14 +578,18 @@ class OpenTelemetryExtension extends Extension
 
             $container->setDefinition($defaultMetricsServiceId, $defaultMetricsDefinition);
         }
+        $hasDefinition = $container->hasDefinition($metricsInterface);
+        $hasAlias = $container->hasAlias($metricsInterface);
 
-        if (!$container->hasDefinition($metricsInterface) && !$container->hasAlias($metricsInterface)) {
+        if (!$hasDefinition && !$hasAlias) {
             $container->setAlias($metricsInterface, $defaultMetricsServiceId)->setPublic(false);
 
             return new Reference($metricsInterface);
         }
+        $hasAlias = $container->hasAlias($metricsInterface);
+        $isDefaultAlias = $hasAlias && (string) $container->getAlias($metricsInterface) === $defaultMetricsServiceId;
 
-        if ($container->hasAlias($metricsInterface) && (string) $container->getAlias($metricsInterface) === $defaultMetricsServiceId) {
+        if ($isDefaultAlias) {
             return new Reference($metricsInterface);
         }
 
@@ -580,7 +606,9 @@ class OpenTelemetryExtension extends Extension
      */
     private function createMetricsRecorderReference(ContainerBuilder $container): Reference
     {
-        if ($container->hasDefinition(MetricsRecorderInterface::class) || $container->hasAlias(MetricsRecorderInterface::class)) {
+        $hasDefinition = $container->hasDefinition(MetricsRecorderInterface::class);
+        $hasAlias = $container->hasAlias(MetricsRecorderInterface::class);
+        if ($hasDefinition || $hasAlias) {
             return new Reference(MetricsRecorderInterface::class);
         }
 

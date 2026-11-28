@@ -76,6 +76,23 @@ class InstrumentationConfigTest extends TestCase
         $this->assertFalse($result->messenger->longRunningCommandEnabled);
     }
 
+    public static function provideGetByKeyCases(): Generator
+    {
+        yield 'http_server' => ['http_server', HttpServerInstrumentationConfig::class];
+        yield 'messenger' => ['messenger', MessengerInstrumentationConfig::class];
+        yield 'console' => ['console', BaseInstrumentationConfig::class];
+        yield 'traceable' => ['traceable', BaseInstrumentationConfig::class];
+        yield 'twig' => ['twig', BaseInstrumentationConfig::class];
+        yield 'cache' => ['cache', BaseInstrumentationConfig::class];
+        yield 'doctrine' => ['doctrine', DoctrineInstrumentationConfig::class];
+        yield 'redis' => ['redis', BaseInstrumentationConfig::class];
+        yield 'predis' => ['predis', PRedisInstrumentationConfig::class];
+        yield 'mailer' => ['mailer', BaseInstrumentationConfig::class];
+        yield 'events' => ['events', EventsInstrumentationConfig::class];
+        yield 'async' => ['async', BaseInstrumentationConfig::class];
+        yield 'http_client' => ['http_client', BaseInstrumentationConfig::class];
+    }
+
     /** @return array{enabled: bool, tracing: array{enabled: bool}, metering: array{enabled: bool}} */
     private static function baseSection(bool $enabled = true): array
     {
@@ -100,22 +117,5 @@ class InstrumentationConfigTest extends TestCase
             'async' => self::baseSection($enabled),
             'http_client' => self::baseSection($enabled),
         ];
-    }
-
-    public static function provideGetByKeyCases(): Generator
-    {
-        yield 'http_server' => ['http_server', HttpServerInstrumentationConfig::class];
-        yield 'messenger' => ['messenger', MessengerInstrumentationConfig::class];
-        yield 'console' => ['console', BaseInstrumentationConfig::class];
-        yield 'traceable' => ['traceable', BaseInstrumentationConfig::class];
-        yield 'twig' => ['twig', BaseInstrumentationConfig::class];
-        yield 'cache' => ['cache', BaseInstrumentationConfig::class];
-        yield 'doctrine' => ['doctrine', DoctrineInstrumentationConfig::class];
-        yield 'redis' => ['redis', BaseInstrumentationConfig::class];
-        yield 'predis' => ['predis', PRedisInstrumentationConfig::class];
-        yield 'mailer' => ['mailer', BaseInstrumentationConfig::class];
-        yield 'events' => ['events', EventsInstrumentationConfig::class];
-        yield 'async' => ['async', BaseInstrumentationConfig::class];
-        yield 'http_client' => ['http_client', BaseInstrumentationConfig::class];
     }
 }

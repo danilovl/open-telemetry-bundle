@@ -23,7 +23,8 @@ abstract class AbstractFilteringLogRecordProcessor implements LogRecordProcessor
     {
         $supported = $this->getSupportedInstrumentation();
 
-        if ($supported !== [] && !in_array($record->getInstrumentationScope()->getName(), $supported, true)) {
+        $instrumentationName = $record->getInstrumentationScope()->getName();
+        if ($supported !== [] && !in_array($instrumentationName, $supported, true)) {
             return;
         }
 

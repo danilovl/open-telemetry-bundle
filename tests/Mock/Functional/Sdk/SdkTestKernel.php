@@ -114,7 +114,8 @@ final class SdkTestKernel extends Kernel
                     ->setArguments([]);
 
                 foreach (['messenger.transport.async', 'messenger.default_bus', 'cache.app'] as $id) {
-                    if ($container->hasDefinition($id)) {
+                    $hasDefinition = $container->hasDefinition($id);
+                    if ($hasDefinition) {
                         $container->getDefinition($id)->setPublic(true);
                     }
                 }

@@ -95,7 +95,8 @@ final class MailerTracingSubscriber implements EventSubscriberInterface
         }
 
         foreach ($this->mailerTraceIgnores as $mailerTraceIgnore) {
-            if ($mailerTraceIgnore->shouldIgnore($spanName, $event)) {
+            $shouldIgnore = $mailerTraceIgnore->shouldIgnore($spanName, $event);
+            if ($shouldIgnore) {
                 return;
             }
         }
@@ -112,10 +113,13 @@ final class MailerTracingSubscriber implements EventSubscriberInterface
             ->setAttribute('email.class', $message::class)
             ->setAttribute('email.transport', $event->getTransport())
             ->startSpan();
+        $splObjectId = spl_object_id($message);
 
-        $this->spans[spl_object_id($message)] = $span;
-        $this->startTimes[spl_object_id($message)] = hrtime(true);
-        $this->transports[spl_object_id($message)] = $event->getTransport();
+        $this->spans[$splObjectId] = $span;
+        $splObjectId = spl_object_id($message);
+        $this->startTimes[$splObjectId] = hrtime(true);
+        $splObjectId = spl_object_id($message);
+        $this->transports[$splObjectId] = $event->getTransport();
     }
 
     public function onSent(SentMessageEvent $event): void
@@ -132,8 +136,9 @@ final class MailerTracingSubscriber implements EventSubscriberInterface
         $transport = $this->transports[$key] ?? 'unknown';
 
         $this->mailerMetrics?->recordSent($message, $transport, $durationMs);
+        $messageId = $event->getMessage()->getMessageId();
 
-        $span->setAttribute('email.message_id', $event->getMessage()->getMessageId());
+        $span->setAttribute('email.message_id', $messageId);
         $span->end();
 
         unset($this->spans[$key], $this->startTimes[$key], $this->transports[$key]);

@@ -129,7 +129,8 @@ final class HttpRequestTracingSubscriber implements EventSubscriberInterface
         }
 
         foreach ($this->httpRequestTraceIgnores as $httpRequestTraceIgnore) {
-            if ($httpRequestTraceIgnore->shouldIgnore($spanName, $event)) {
+            $shouldIgnore = $httpRequestTraceIgnore->shouldIgnore($spanName, $event);
+            if ($shouldIgnore) {
                 return;
             }
         }
@@ -207,8 +208,9 @@ final class HttpRequestTracingSubscriber implements EventSubscriberInterface
         }
 
         $request->attributes->set(self::ROUTE_TEMPLATE_ATTRIBUTE, $routeTemplate);
+        $routeSpanName = sprintf('%s %s', $request->getMethod(), $routeTemplate);
 
-        $context->span->updateName(sprintf('%s %s', $request->getMethod(), $routeTemplate));
+        $context->span->updateName($routeSpanName);
         $context->span->setAttribute(HttpAttributes::HTTP_ROUTE, $routeTemplate);
     }
 

@@ -19,22 +19,6 @@ class DefaultHttpRequestTraceIgnoreTest extends TestCase
         $this->traceIgnore = new DefaultHttpRequestTraceIgnore;
     }
 
-    private function makeEvent(string $path, string $method = 'GET'): RequestEvent
-    {
-        $kernel = $this->createStub(HttpKernelInterface::class);
-        $request = Request::create($path, $method);
-
-        return new RequestEvent($kernel, $request, HttpKernelInterface::MAIN_REQUEST);
-    }
-
-    private function makeSubEvent(string $path): RequestEvent
-    {
-        $kernel = $this->createStub(HttpKernelInterface::class);
-        $request = Request::create($path);
-
-        return new RequestEvent($kernel, $request, HttpKernelInterface::SUB_REQUEST);
-    }
-
     #[DataProvider('provideIgnoredPathsCases')]
     public function testIgnoredPaths(string $path): void
     {
@@ -112,7 +96,7 @@ class DefaultHttpRequestTraceIgnoreTest extends TestCase
         $this->assertFalse($this->traceIgnore->shouldIgnore('span', $event));
     }
 
-    public function testMultipleCallsSameEventReturnSameResult(): void
+    public function testSameEventGivesSameResult(): void
     {
         $event = $this->makeEvent('/_wdt/abc');
         $first = $this->traceIgnore->shouldIgnore('span', $event);
@@ -164,5 +148,21 @@ class DefaultHttpRequestTraceIgnoreTest extends TestCase
         yield 'path starting with /_wdtx/' => ['/_wdtx/abc'];
         yield 'path /_wdt without slash' => ['/_wdtabc'];
         yield 'uppercase /_WDT/' => ['/_WDT/abc'];
+    }
+
+    private function makeEvent(string $path, string $method = 'GET'): RequestEvent
+    {
+        $kernel = $this->createStub(HttpKernelInterface::class);
+        $request = Request::create($path, $method);
+
+        return new RequestEvent($kernel, $request, HttpKernelInterface::MAIN_REQUEST);
+    }
+
+    private function makeSubEvent(string $path): RequestEvent
+    {
+        $kernel = $this->createStub(HttpKernelInterface::class);
+        $request = Request::create($path);
+
+        return new RequestEvent($kernel, $request, HttpKernelInterface::SUB_REQUEST);
     }
 }

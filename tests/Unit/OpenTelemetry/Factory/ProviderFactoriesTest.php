@@ -25,16 +25,6 @@ class ProviderFactoriesTest extends TestCase
     /** @var array<string, string|false> */
     private array $originalEnv = [];
 
-    private function setEnv(string $name, string $value): void
-    {
-        if (!array_key_exists($name, $this->originalEnv)) {
-            $this->originalEnv[$name] = getenv($name);
-        }
-
-        putenv($name . '=' . $value);
-        $_SERVER[$name] = $value;
-    }
-
     protected function tearDown(): void
     {
         foreach ($this->originalEnv as $name => $value) {
@@ -48,32 +38,6 @@ class ProviderFactoriesTest extends TestCase
         }
 
         $this->originalEnv = [];
-    }
-
-    private function resourceFactory(): DefaultResourceInfoFactory
-    {
-        return new DefaultResourceInfoFactory(['namespace' => null, 'name' => 'test-app', 'version' => null, 'environment' => 'test']);
-    }
-
-    private function tracerFactory(): DefaultTracerProviderFactory
-    {
-        $resourceFactory = $this->resourceFactory();
-
-        return new DefaultTracerProviderFactory($resourceFactory);
-    }
-
-    private function meterFactory(): DefaultMeterProviderFactory
-    {
-        $resourceFactory = $this->resourceFactory();
-
-        return new DefaultMeterProviderFactory($resourceFactory);
-    }
-
-    private function loggerFactory(): DefaultLoggerProviderFactory
-    {
-        $resourceFactory = $this->resourceFactory();
-
-        return new DefaultLoggerProviderFactory($resourceFactory);
     }
 
     public function testSdkDisabledReturnsNoopProviders(): void
@@ -101,7 +65,8 @@ class ProviderFactoriesTest extends TestCase
         $provider->getTracer('t')->spanBuilder('span')->startSpan()->end();
 
         $this->assertCount(1, $exporter->getSpans());
-        $this->assertSame('test-app', $exporter->getSpans()[0]->getResource()->getAttributes()->get('service.name'));
+        $serviceName = $exporter->getSpans()[0]->getResource()->getAttributes()->get('service.name');
+        $this->assertSame('test-app', $serviceName);
     }
 
     public function testSamplerIsReadFromEnvironment(): void
@@ -179,9 +144,47 @@ class ProviderFactoriesTest extends TestCase
     public function testPropagatorIsReadFromEnvironment(): void
     {
         $this->setEnv('OTEL_PROPAGATORS', 'tracecontext');
-        $this->assertSame(TraceContextPropagator::getInstance(), new EnvPropagatorFactory()->create());
+        $envPropagator = new EnvPropagatorFactory()->create();
+        $this->assertSame(TraceContextPropagator::getInstance(), $envPropagator);
 
         $this->setEnv('OTEL_PROPAGATORS', 'baggage');
-        $this->assertSame(BaggagePropagator::getInstance(), new EnvPropagatorFactory()->create());
+        $envPropagator = new EnvPropagatorFactory()->create();
+        $this->assertSame(BaggagePropagator::getInstance(), $envPropagator);
+    }
+
+    private function setEnv(string $name, string $value): void
+    {
+        if (!array_key_exists($name, $this->originalEnv)) {
+            $this->originalEnv[$name] = getenv($name);
+        }
+
+        putenv($name . '=' . $value);
+        $_SERVER[$name] = $value;
+    }
+
+    private function resourceFactory(): DefaultResourceInfoFactory
+    {
+        return new DefaultResourceInfoFactory(['namespace' => null, 'name' => 'test-app', 'version' => null, 'environment' => 'test']);
+    }
+
+    private function tracerFactory(): DefaultTracerProviderFactory
+    {
+        $resourceFactory = $this->resourceFactory();
+
+        return new DefaultTracerProviderFactory($resourceFactory);
+    }
+
+    private function meterFactory(): DefaultMeterProviderFactory
+    {
+        $resourceFactory = $this->resourceFactory();
+
+        return new DefaultMeterProviderFactory($resourceFactory);
+    }
+
+    private function loggerFactory(): DefaultLoggerProviderFactory
+    {
+        $resourceFactory = $this->resourceFactory();
+
+        return new DefaultLoggerProviderFactory($resourceFactory);
     }
 }

@@ -53,62 +53,6 @@ class HttpRequestLifecycleTest extends TestCase
         $this->tracing->exporter->getStorage()->exchangeArray([]);
     }
 
-    /**
-     * @param array<string, string> $headers
-     */
-    private function handle(string $uri, array $headers = []): Response
-    {
-        $request = Request::create($uri);
-        foreach ($headers as $name => $value) {
-            $request->headers->set($name, $value);
-        }
-
-        $response = self::$kernel->handle($request);
-        self::$kernel->terminate($request, $response);
-
-        return $response;
-    }
-
-    /**
-     * @return list<ImmutableSpan>
-     */
-    private function spans(): array
-    {
-        /** @var list<ImmutableSpan> $spans */
-        $spans = array_values($this->tracing->exporter->getSpans());
-
-        return $spans;
-    }
-
-    private function serverSpan(): ImmutableSpan
-    {
-        $servers = array_values(array_filter($this->spans(), static fn (ImmutableSpan $span): bool => $span->getKind() === SpanKind::KIND_SERVER));
-        $this->assertCount(1, $servers, 'Exactly one server span expected');
-
-        return $servers[0];
-    }
-
-    private function spanOfKind(int $kind): ImmutableSpan
-    {
-        $spans = array_values(array_filter($this->spans(), static fn (ImmutableSpan $span): bool => $span->getKind() === $kind));
-        $this->assertCount(1, $spans);
-
-        return $spans[0];
-    }
-
-    private function span(string $name): ImmutableSpan
-    {
-        $span = array_find($this->spans(), static fn (ImmutableSpan $span): bool => $span->getName() === $name);
-
-        if ($span === null) {
-            $names = array_map(static fn (ImmutableSpan $span): string => $span->getName(), $this->spans());
-
-            throw new RuntimeException(sprintf('Span "%s" not found in [%s]', $name, implode(', ', $names)));
-        }
-
-        return $span;
-    }
-
     public function testIncomingTraceparentIsContinued(): void
     {
         $traceId = '4bf92f3577b34da6a3ce929d0e0e4736';
@@ -119,7 +63,8 @@ class HttpRequestLifecycleTest extends TestCase
         $server = $this->serverSpan();
         $this->assertSame($traceId, $server->getTraceId(), 'Server span must join the caller trace');
         $this->assertSame($parentSpanId, $server->getParentSpanId());
-        $this->assertTrue($server->getParentContext()->isRemote());
+        $isRemote = $server->getParentContext()->isRemote();
+        $this->assertTrue($isRemote);
     }
 
     public function testIncomingBaggageAndTracestate(): void
@@ -138,7 +83,8 @@ class HttpRequestLifecycleTest extends TestCase
 
         $server = $this->serverSpan();
         $this->assertSame('0000000000000000', $server->getParentSpanId());
-        $this->assertTrue($server->getContext()->isValid());
+        $isValid = $server->getContext()->isValid();
+        $this->assertTrue($isValid);
     }
 
     public function testConsecutiveRequestsExported(): void
@@ -152,8 +98,10 @@ class HttpRequestLifecycleTest extends TestCase
 
         $spans = $this->spans();
         $this->assertCount(3, $spans, 'Worker runtimes: telemetry after the first request must not be lost');
-        $this->assertCount(3, array_unique(array_map(static fn (ImmutableSpan $s): string => $s->getTraceId(), $spans)), 'Each request is its own trace');
-        $this->assertSame($scopeAfterFirstRequest, Context::storage()->scope(), 'No context scope may leak between requests');
+        $mapped = array_map(static fn (ImmutableSpan $s): string => $s->getTraceId(), $spans);
+        $this->assertCount(3, array_unique($mapped), 'Each request is its own trace');
+        $scope = Context::storage()->scope();
+        $this->assertSame($scopeAfterFirstRequest, $scope, 'No context scope may leak between requests');
 
         foreach ($spans as $span) {
             $this->assertSame('0000000000000000', $span->getParentSpanId(), 'A request must never become a child of the previous one');
@@ -172,7 +120,8 @@ class HttpRequestLifecycleTest extends TestCase
         $this->assertSame('user_show', $attributes['symfony.route.name']);
         $this->assertSame('/users/42', $attributes['url.path']);
         $this->assertSame(200, $attributes['http.response.status_code']);
-        $this->assertSame('sdk-test-app', $server->getResource()->getAttributes()->get('service.name'));
+        $serviceName = $server->getResource()->getAttributes()->get('service.name');
+        $this->assertSame('sdk-test-app', $serviceName);
     }
 
     public function testUnmatchedRouteSpanNameHasNoPath(): void
@@ -182,8 +131,10 @@ class HttpRequestLifecycleTest extends TestCase
         $server = $this->serverSpan();
         $this->assertSame(404, $response->getStatusCode());
         $this->assertSame('GET', $server->getName(), 'Unbounded raw paths must not end up in span names');
-        $this->assertArrayNotHasKey('http.route', $server->getAttributes()->toArray());
-        $this->assertNotSame(StatusCode::STATUS_ERROR, $server->getStatus()->getCode(), '4xx is not a server error');
+        $attributes = $server->getAttributes()->toArray();
+        $this->assertArrayNotHasKey('http.route', $attributes);
+        $code = $server->getStatus()->getCode();
+        $this->assertNotSame(StatusCode::STATUS_ERROR, $code, '4xx is not a server error');
     }
 
     public function testQueryStringSecretsAreRedacted(): void
@@ -205,10 +156,14 @@ class HttpRequestLifecycleTest extends TestCase
 
         $server = $this->serverSpan();
         $this->assertSame(500, $response->getStatusCode());
-        $this->assertSame(StatusCode::STATUS_ERROR, $server->getStatus()->getCode());
-        $this->assertSame(RuntimeException::class, $server->getAttributes()->get('error.type'));
-        $this->assertSame('exception', $server->getEvents()[0]->getName());
-        $this->assertSame(500, $server->getAttributes()->get('http.response.status_code'));
+        $code = $server->getStatus()->getCode();
+        $this->assertSame(StatusCode::STATUS_ERROR, $code);
+        $errorType = $server->getAttributes()->get('error.type');
+        $this->assertSame(RuntimeException::class, $errorType);
+        $name = $server->getEvents()[0]->getName();
+        $this->assertSame('exception', $name);
+        $httpResponseStatusCode = $server->getAttributes()->get('http.response.status_code');
+        $this->assertSame(500, $httpResponseStatusCode);
     }
 
     public function testNotFoundExceptionIsNotAServerError(): void
@@ -216,7 +171,8 @@ class HttpRequestLifecycleTest extends TestCase
         $this->handle('/not-found');
 
         $server = $this->serverSpan();
-        $this->assertNotSame(StatusCode::STATUS_ERROR, $server->getStatus()->getCode());
+        $code = $server->getStatus()->getCode();
+        $this->assertNotSame(StatusCode::STATUS_ERROR, $code);
         $this->assertCount(0, $server->getEvents());
     }
 
@@ -225,8 +181,10 @@ class HttpRequestLifecycleTest extends TestCase
         $this->handle('/unavailable');
 
         $server = $this->serverSpan();
-        $this->assertSame(StatusCode::STATUS_ERROR, $server->getStatus()->getCode());
-        $this->assertSame('503', $server->getAttributes()->get('error.type'));
+        $code = $server->getStatus()->getCode();
+        $this->assertSame(StatusCode::STATUS_ERROR, $code);
+        $errorType = $server->getAttributes()->get('error.type');
+        $this->assertSame('503', $errorType);
     }
 
     public function testIgnoredPathCreatesNoSpan(): void
@@ -241,15 +199,20 @@ class HttpRequestLifecycleTest extends TestCase
         $cache = self::$kernel->getContainer()->get('cache.app');
         $this->assertInstanceOf(TracingCachePool::class, $cache);
         $this->assertInstanceOf(CacheInterface::class, $cache);
+        $content = $this->handle('/cache')->getContent();
 
-        $this->assertSame('computed', $this->handle('/cache')->getContent());
+        $this->assertSame('computed', $content);
+        $filtered = array_filter($this->spans(), static fn (ImmutableSpan $s): bool => $s->getName() === 'cache get');
 
-        $cacheSpans = array_values(array_filter($this->spans(), static fn (ImmutableSpan $s): bool => $s->getName() === 'cache get'));
+        $cacheSpans = array_values($filtered);
         $this->assertCount(2, $cacheSpans);
-        $this->assertFalse($cacheSpans[0]->getAttributes()->get('cache.hit'));
-        $this->assertTrue($cacheSpans[1]->getAttributes()->get('cache.hit'));
+        $cacheHit = $cacheSpans[0]->getAttributes()->get('cache.hit');
+        $this->assertFalse($cacheHit);
+        $cacheHit = $cacheSpans[1]->getAttributes()->get('cache.hit');
+        $this->assertTrue($cacheHit);
+        $filtered = array_filter($this->spans(), static fn (ImmutableSpan $s): bool => $s->getKind() === SpanKind::KIND_SERVER);
 
-        $servers = array_values(array_filter($this->spans(), static fn (ImmutableSpan $s): bool => $s->getKind() === SpanKind::KIND_SERVER));
+        $servers = array_values($filtered);
         $this->assertSame($servers[0]->getSpanId(), $cacheSpans[0]->getParentSpanId());
     }
 
@@ -266,13 +229,17 @@ class HttpRequestLifecycleTest extends TestCase
 
         $this->assertSame(SpanKind::KIND_CLIENT, $client->getKind());
         $this->assertSame($server->getSpanId(), $client->getParentSpanId());
-        $this->assertSame('https://downstream.example.com/api?api_key=REDACTED', $client->getAttributes()->get('url.full'));
-        $this->assertSame(200, $client->getAttributes()->get('http.response.status_code'));
+        $urlFull = $client->getAttributes()->get('url.full');
+        $this->assertSame('https://downstream.example.com/api?api_key=REDACTED', $urlFull);
+        $httpResponseStatusCode = $client->getAttributes()->get('http.response.status_code');
+        $this->assertSame(200, $httpResponseStatusCode);
 
         $this->assertCount(1, $downstream->requests, 'Exactly one downstream request (no double decoration)');
         $traceparent = $downstream->requests[0]['headers']['traceparent'][0] ?? '';
+        $traceFlags = $client->getContext()->getTraceFlags();
+        $traceparentHeader = sprintf('traceparent: 00-%s-%s-%02x', $client->getTraceId(), $client->getSpanId(), $traceFlags);
         $this->assertSame(
-            sprintf('traceparent: 00-%s-%s-%02x', $client->getTraceId(), $client->getSpanId(), $client->getContext()->getTraceFlags()),
+            $traceparentHeader,
             $traceparent,
             'The downstream service must receive our client span as parent'
         );
@@ -292,7 +259,8 @@ class HttpRequestLifecycleTest extends TestCase
 
         $server = $this->serverSpan();
         $producer = $this->spanOfKind(SpanKind::KIND_PRODUCER);
-        $this->assertSame('async', $producer->getAttributes()->get('messaging.destination.name'));
+        $messagingDestinationName = $producer->getAttributes()->get('messaging.destination.name');
+        $this->assertSame('async', $messagingDestinationName);
         $this->assertSame(SpanKind::KIND_PRODUCER, $producer->getKind());
         $this->assertSame($server->getSpanId(), $producer->getParentSpanId());
 
@@ -327,5 +295,64 @@ class HttpRequestLifecycleTest extends TestCase
         $this->assertSame($server->getSpanId(), $controller->getParentSpanId());
         $this->assertTrue($controller->hasEnded());
         $this->assertLessThanOrEqual($server->getEndEpochNanos(), $controller->getEndEpochNanos());
+    }
+
+    /**
+     * @param array<string, string> $headers
+     */
+    private function handle(string $uri, array $headers = []): Response
+    {
+        $request = Request::create($uri);
+        foreach ($headers as $name => $value) {
+            $request->headers->set($name, $value);
+        }
+
+        $response = self::$kernel->handle($request);
+        self::$kernel->terminate($request, $response);
+
+        return $response;
+    }
+
+    /**
+     * @return list<ImmutableSpan>
+     */
+    private function spans(): array
+    {
+        /** @var list<ImmutableSpan> $spans */
+        $spans = array_values($this->tracing->exporter->getSpans());
+
+        return $spans;
+    }
+
+    private function serverSpan(): ImmutableSpan
+    {
+        $filtered = array_filter($this->spans(), static fn (ImmutableSpan $span): bool => $span->getKind() === SpanKind::KIND_SERVER);
+        $servers = array_values($filtered);
+        $this->assertCount(1, $servers, 'Exactly one server span expected');
+
+        return $servers[0];
+    }
+
+    private function spanOfKind(int $kind): ImmutableSpan
+    {
+        $filtered = array_filter($this->spans(), static fn (ImmutableSpan $span): bool => $span->getKind() === $kind);
+        $spans = array_values($filtered);
+        $this->assertCount(1, $spans);
+
+        return $spans[0];
+    }
+
+    private function span(string $name): ImmutableSpan
+    {
+        $span = array_find($this->spans(), static fn (ImmutableSpan $span): bool => $span->getName() === $name);
+
+        if ($span === null) {
+            $names = array_map(static fn (ImmutableSpan $span): string => $span->getName(), $this->spans());
+            $message = sprintf('Span "%s" not found in [%s]', $name, implode(', ', $names));
+
+            throw new RuntimeException($message);
+        }
+
+        return $span;
     }
 }

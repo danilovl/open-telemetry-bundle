@@ -38,30 +38,6 @@ class RedisHookInstrumentationTest extends TestCase
         $this->metrics = new SpyRedisMetrics;
     }
 
-    /**
-     * @param class-string<AbstractRedisHookInstrumentation> $class
-     * @param array<int, object> $nameHandlers
-     * @param array<int, object> $ignores
-     * @param array<int, object> $providers
-     */
-    private function create(
-        string $class,
-        array $nameHandlers = [],
-        array $ignores = [],
-        array $providers = [],
-    ): AbstractRedisHookInstrumentation {
-        /** @var iterable<RedisSpanNameHandlerInterface> $nameHandlers */
-        /** @var iterable<RedisTraceIgnoreInterface> $ignores */
-        /** @var iterable<RedisAttributeProviderInterface> $providers */
-        return new $class(
-            instrumentation: ScopedInstrumentation::create(AbstractRedisHookInstrumentation::INSTRUMENTATION_NAME),
-            redisAttributeProviders: $providers,
-            redisSpanNameHandlers: $nameHandlers,
-            redisTraceIgnores: $ignores,
-            redisMetrics: $this->metrics,
-        );
-    }
-
     public function testPhpRedisCommandSpan(): void
     {
         $instrumentation = $this->create(PhpRedisHookInstrumentation::class);
@@ -89,9 +65,11 @@ class RedisHookInstrumentationTest extends TestCase
         $instrumentation->onPost(null, [], [], null);
         $instrumentation->onPre(null, [['a' => 1, 'b' => 2]], 'Redis', 'mset');
         $instrumentation->onPost(null, [], true, null);
+        $dbRedisKey = $this->telemetry->span('MGET')->getAttributes()->get('db.redis.key');
 
-        $this->assertSame('k1', $this->telemetry->span('MGET')->getAttributes()->get('db.redis.key'));
-        $this->assertSame('a', $this->telemetry->span('MSET')->getAttributes()->get('db.redis.key'));
+        $this->assertSame('k1', $dbRedisKey);
+        $dbRedisKey = $this->telemetry->span('MSET')->getAttributes()->get('db.redis.key');
+        $this->assertSame('a', $dbRedisKey);
     }
 
     public function testSecretArgumentsAreNeverRecordedAsKey(): void
@@ -102,9 +80,11 @@ class RedisHookInstrumentationTest extends TestCase
         $instrumentation->onPost(null, [], true, null);
         $instrumentation->onPre(null, ['return redis.call("get", KEYS[1])', ['k'], 1], 'Redis', 'eval');
         $instrumentation->onPost(null, [], null, null);
+        $dbRedisKey = $this->telemetry->span('AUTH')->getAttributes()->get('db.redis.key');
 
-        $this->assertNull($this->telemetry->span('AUTH')->getAttributes()->get('db.redis.key'));
-        $this->assertNull($this->telemetry->span('EVAL')->getAttributes()->get('db.redis.key'));
+        $this->assertNull($dbRedisKey);
+        $dbRedisKey = $this->telemetry->span('EVAL')->getAttributes()->get('db.redis.key');
+        $this->assertNull($dbRedisKey);
     }
 
     public function testCommandExceptionIsRecorded(): void
@@ -115,8 +95,10 @@ class RedisHookInstrumentationTest extends TestCase
         $instrumentation->onPost(null, [], null, new RuntimeException('READONLY'));
 
         $span = $this->telemetry->span('GET');
-        $this->assertSame(StatusCode::STATUS_ERROR, $span->getStatus()->getCode());
-        $this->assertSame(RuntimeException::class, $span->getAttributes()->get('error.type'));
+        $code = $span->getStatus()->getCode();
+        $this->assertSame(StatusCode::STATUS_ERROR, $code);
+        $errorType = $span->getAttributes()->get('error.type');
+        $this->assertSame(RuntimeException::class, $errorType);
         $this->assertSame(['GET'], $this->metrics->errors);
     }
 
@@ -146,8 +128,10 @@ class RedisHookInstrumentationTest extends TestCase
 
         $scope->detach();
         $parent->end();
+        $spanId = $parent->getContext()->getSpanId();
+        $parentSpanId = $this->telemetry->span('GET')->getParentSpanId();
 
-        $this->assertSame($parent->getContext()->getSpanId(), $this->telemetry->span('GET')->getParentSpanId());
+        $this->assertSame($spanId, $parentSpanId);
     }
 
     public function testUnbalancedPostIsIgnored(): void
@@ -196,7 +180,8 @@ class RedisHookInstrumentationTest extends TestCase
         $instrumentation->onPost(null, [], null, null);
 
         $span = $this->telemetry->span('redis GET user');
-        $this->assertSame('l2', $span->getAttributes()->get('app.cache_layer'));
+        $appCacheLayer = $span->getAttributes()->get('app.cache_layer');
+        $this->assertSame('l2', $appCacheLayer);
     }
 
     public function testPredisCommandResolved(): void
@@ -208,8 +193,10 @@ class RedisHookInstrumentationTest extends TestCase
         $instrumentation->onPost(null, [$command], 'John', null);
 
         $span = $this->telemetry->span('HGET');
-        $this->assertSame('user:1', $span->getAttributes()->get('db.redis.key'));
-        $this->assertSame('predis', $span->getAttributes()->get('db.redis.client'));
+        $dbRedisKey = $span->getAttributes()->get('db.redis.key');
+        $this->assertSame('user:1', $dbRedisKey);
+        $dbRedisClient = $span->getAttributes()->get('db.redis.client');
+        $this->assertSame('predis', $dbRedisClient);
     }
 
     public function testPredisAuthPasswordIsNotRecorded(): void
@@ -219,8 +206,9 @@ class RedisHookInstrumentationTest extends TestCase
 
         $instrumentation->onPre(null, [$command], 'Predis\\Client', 'executeCommand');
         $instrumentation->onPost(null, [$command], true, null);
+        $dbRedisKey = $this->telemetry->span('AUTH')->getAttributes()->get('db.redis.key');
 
-        $this->assertNull($this->telemetry->span('AUTH')->getAttributes()->get('db.redis.key'));
+        $this->assertNull($dbRedisKey);
     }
 
     public function testPredisUnknownArgumentDoesNotBreak(): void
@@ -264,8 +252,9 @@ class RedisHookInstrumentationTest extends TestCase
         if (AbstractRedisHookInstrumentation::isHookApiAvailable()) {
             $this->markTestSkipped('ext-opentelemetry is loaded');
         }
+        $registered = $this->create(PhpRedisHookInstrumentation::class)->register();
 
-        $this->assertFalse($this->create(PhpRedisHookInstrumentation::class)->register());
+        $this->assertFalse($registered);
     }
 
     public function testPhpRedisHookTargetsExist(): void
@@ -282,5 +271,29 @@ class RedisHookInstrumentationTest extends TestCase
         foreach (['get', 'set', 'setex', 'del', 'hget', 'hset', 'lpush', 'xadd', 'eval', 'expire'] as $method) {
             $this->assertNotContains($method, $missing);
         }
+    }
+
+    /**
+     * @param class-string<AbstractRedisHookInstrumentation> $class
+     * @param array<int, object> $nameHandlers
+     * @param array<int, object> $ignores
+     * @param array<int, object> $providers
+     */
+    private function create(
+        string $class,
+        array $nameHandlers = [],
+        array $ignores = [],
+        array $providers = [],
+    ): AbstractRedisHookInstrumentation {
+        /** @var iterable<RedisSpanNameHandlerInterface> $nameHandlers */
+        /** @var iterable<RedisTraceIgnoreInterface> $ignores */
+        /** @var iterable<RedisAttributeProviderInterface> $providers */
+        return new $class(
+            instrumentation: ScopedInstrumentation::create(AbstractRedisHookInstrumentation::INSTRUMENTATION_NAME),
+            redisAttributeProviders: $providers,
+            redisSpanNameHandlers: $nameHandlers,
+            redisTraceIgnores: $ignores,
+            redisMetrics: $this->metrics,
+        );
     }
 }

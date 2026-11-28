@@ -65,39 +65,6 @@ class BundleInitializationTest extends TestCase
 
     /**
      * @param array<string, mixed> $config
-     */
-    private function buildContainer(array $config = []): ContainerBuilder
-    {
-        $container = new ContainerBuilder;
-        $this->extension->load([$config], $container);
-
-        return $container;
-    }
-
-    /**
-     * @param array<string, mixed> $config
-     */
-    private function buildContainerWithMockFactories(array $config = []): ContainerBuilder
-    {
-        $container = $this->buildContainer($config);
-
-        $container->getDefinition(DefaultTracerProviderFactory::class)
-            ->setClass(MockTracerProviderFactory::class)
-            ->setArguments([]);
-
-        $container->getDefinition(DefaultMeterProviderFactory::class)
-            ->setClass(MockMeterProviderFactory::class)
-            ->setArguments([]);
-
-        $container->getDefinition(DefaultLoggerProviderFactory::class)
-            ->setClass(MockLoggerProviderFactory::class)
-            ->setArguments([]);
-
-        return $container;
-    }
-
-    /**
-     * @param array<string, mixed> $config
      * @param array<int, string> $expectedServices
      * @param array<int, string> $unexpectedServices
      */
@@ -110,11 +77,13 @@ class BundleInitializationTest extends TestCase
         $container = $this->buildContainer($config);
 
         foreach ($expectedServices as $service) {
-            $this->assertTrue($container->hasDefinition($service), sprintf('Service "%s" should be registered.', $service));
+            $message = sprintf('Service "%s" should be registered.', $service);
+            $this->assertTrue($container->hasDefinition($service), $message);
         }
 
         foreach ($unexpectedServices as $service) {
-            $this->assertFalse($container->hasDefinition($service), sprintf('Service "%s" should not be registered.', $service));
+            $message = sprintf('Service "%s" should not be registered.', $service);
+            $this->assertFalse($container->hasDefinition($service), $message);
         }
     }
 
@@ -124,7 +93,7 @@ class BundleInitializationTest extends TestCase
         $this->assertSame('danilovl_open_telemetry', $this->extension->getAlias());
     }
 
-    public function testCachedInstrumentationDefinitionRegistered(): void
+    public function testCachedInstrumentationRegistered(): void
     {
         $container = $this->buildContainer($this->allDisabledConfig());
 
@@ -221,39 +190,6 @@ class BundleInitializationTest extends TestCase
         $container = $this->buildContainer($config);
 
         $this->assertTrue($container->hasDefinition('danilovl.open_telemetry.resource_info'));
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function allDisabledConfig(): array
-    {
-        $off = [
-            'enabled' => false,
-            'tracing' => [
-                'enabled' => false
-            ],
-            'metering' => [
-                'enabled' => false
-            ]
-        ];
-
-        return [
-            'instrumentation' => [
-                'http_server' => $off + ['default_trace_ignore_enabled' => false],
-                'messenger' => $off + ['long_running_command_enabled' => false],
-                'console' => $off,
-                'traceable' => $off,
-                'twig' => $off,
-                'cache' => $off,
-                'doctrine' => $off + ['default_trace_ignore_enabled' => false, 'default_span_name_handler_enabled' => false],
-                'redis' => $off,
-                'mailer' => $off,
-                'events' => $off + ['default_trace_ignore_enabled' => false, 'default_span_name_handler_enabled' => false],
-                'async' => $off,
-                'http_client' => $off,
-            ],
-        ];
     }
 
     public static function provideInstrumentationRegistrationCases(): Generator
@@ -430,5 +366,71 @@ class BundleInitializationTest extends TestCase
         yield 'name only' => [['name' => 'my-service']];
         yield 'full config' => [['name' => 'svc', 'version' => '2.0', 'namespace' => 'ns', 'environment' => 'prod']];
         yield 'null values' => [['name' => null, 'version' => null, 'namespace' => null, 'environment' => null]];
+    }
+
+    /**
+     * @param array<string, mixed> $config
+     */
+    private function buildContainer(array $config = []): ContainerBuilder
+    {
+        $container = new ContainerBuilder;
+        $this->extension->load([$config], $container);
+
+        return $container;
+    }
+
+    /**
+     * @param array<string, mixed> $config
+     */
+    private function buildContainerWithMockFactories(array $config = []): ContainerBuilder
+    {
+        $container = $this->buildContainer($config);
+
+        $container->getDefinition(DefaultTracerProviderFactory::class)
+            ->setClass(MockTracerProviderFactory::class)
+            ->setArguments([]);
+
+        $container->getDefinition(DefaultMeterProviderFactory::class)
+            ->setClass(MockMeterProviderFactory::class)
+            ->setArguments([]);
+
+        $container->getDefinition(DefaultLoggerProviderFactory::class)
+            ->setClass(MockLoggerProviderFactory::class)
+            ->setArguments([]);
+
+        return $container;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function allDisabledConfig(): array
+    {
+        $off = [
+            'enabled' => false,
+            'tracing' => [
+                'enabled' => false
+            ],
+            'metering' => [
+                'enabled' => false
+            ]
+        ];
+
+        return [
+            'instrumentation' => [
+                'http_server' => $off + ['default_trace_ignore_enabled' => false],
+                'messenger' => $off + ['long_running_command_enabled' => false],
+                'console' => $off,
+                'traceable' => $off,
+                'twig' => $off,
+                'cache' => $off,
+                'doctrine' => $off + ['default_trace_ignore_enabled' => false, 'default_span_name_handler_enabled' => false],
+                'redis' => $off,
+                'mailer' => $off,
+                'events' => $off + ['default_trace_ignore_enabled' => false, 'default_span_name_handler_enabled' => false],
+                'async' => $off,
+                'http_client' => $off,
+            ],
+        ];
     }
 }

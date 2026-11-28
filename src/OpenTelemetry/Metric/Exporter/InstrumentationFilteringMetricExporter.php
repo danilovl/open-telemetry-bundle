@@ -26,17 +26,12 @@ final class InstrumentationFilteringMetricExporter implements SdkMetricExporterI
         }
 
         $items = is_array($batch) ? $batch : iterator_to_array($batch);
+        $supportedItems = array_filter($items, static function (Metric $metric) use ($supported): bool {
+            $instrumentationName = $metric->instrumentationScope->getName();
 
-        $filtered = array_values(
-            array_filter(
-                $items,
-                static fn (Metric $metric): bool => in_array(
-                    $metric->instrumentationScope->getName(),
-                    $supported,
-                    true
-                )
-            )
-        );
+            return in_array($instrumentationName, $supported, true);
+        });
+        $filtered = array_values($supportedItems);
 
         return $this->inner->export($filtered);
     }

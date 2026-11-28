@@ -40,7 +40,7 @@ class DefaultMessengerSpanNameHandlerTest extends TestCase
         $this->assertSame($spanName, $this->handler->process($spanName, $envelope));
     }
 
-    public function testAnonymousMessageClassUsesAnonymousName(): void
+    public function testAnonymousMessageNamedAnonymous(): void
     {
         $message = new class ( ) {};
         $envelope = new Envelope($message);

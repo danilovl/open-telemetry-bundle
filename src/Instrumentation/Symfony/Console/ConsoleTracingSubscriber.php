@@ -112,7 +112,8 @@ final class ConsoleTracingSubscriber implements EventSubscriberInterface
         }
 
         foreach ($this->consoleTraceIgnores as $consoleTraceIgnore) {
-            if ($consoleTraceIgnore->shouldIgnore($spanName, $event)) {
+            $shouldIgnore = $consoleTraceIgnore->shouldIgnore($spanName, $event);
+            if ($shouldIgnore) {
                 return;
             }
         }
@@ -155,7 +156,8 @@ final class ConsoleTracingSubscriber implements EventSubscriberInterface
         }
 
         $span->recordException($event->getError());
-        $span->setStatus(StatusCode::STATUS_ERROR, $event->getError()->getMessage());
+        $message = $event->getError()->getMessage();
+        $span->setStatus(StatusCode::STATUS_ERROR, $message);
         $this->hasErrors[$key] = true;
 
         $this->consoleMetrics?->recordError($event);

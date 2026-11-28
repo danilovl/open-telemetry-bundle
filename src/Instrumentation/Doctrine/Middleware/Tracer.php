@@ -65,16 +65,18 @@ readonly class Tracer
         }
 
         foreach ($this->doctrineTraceIgnores as $doctrineTraceIgnore) {
-            if ($doctrineTraceIgnore->shouldIgnore($name, $context)) {
+            $shouldIgnore = $doctrineTraceIgnore->shouldIgnore($name, $context);
+            if ($shouldIgnore) {
                 return $callback(null);
             }
         }
 
         $startTime = hrtime(true);
+        $operationKey = DoctrineContextAttribute::OPERATION->value;
+        $systemKey = DoctrineContextAttribute::SYSTEM->value;
 
-        $operation = is_string($context[DoctrineContextAttribute::OPERATION->value] ?? null) ? $context[DoctrineContextAttribute::OPERATION->value] : $name;
-
-        $rawSystem = $context[DoctrineContextAttribute::SYSTEM->value] ?? $context[DbAttributes::DB_SYSTEM_NAME] ?? null;
+        $operation = is_string($context[$operationKey] ?? null) ? $context[$operationKey] : $name;
+        $rawSystem = $context[$systemKey] ?? $context[DbAttributes::DB_SYSTEM_NAME] ?? null;
         $dbSystem = is_string($rawSystem) ? $rawSystem : 'other_sql';
 
         $scope = Context::storage()->scope();

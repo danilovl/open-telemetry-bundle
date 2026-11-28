@@ -34,60 +34,19 @@ class OpenTelemetryExtensionTest extends TestCase
         $this->extension = $extension;
     }
 
-    /**
-     * @param array<string, mixed> $config
-     */
-    private function buildContainer(array $config = []): ContainerBuilder
-    {
-        $container = new ContainerBuilder;
-        $this->extension->load([$config], $container);
-
-        return $container;
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function allDisabledConfig(): array
-    {
-        $off = [
-            'enabled' => false,
-            'tracing' => ['enabled' => false],
-            'metering' => ['enabled' => false]
-        ];
-
-        return [
-            'instrumentation' => [
-                'http_server' => $off + ['default_trace_ignore_enabled' => false],
-                'messenger' => $off + ['long_running_command_enabled' => false],
-                'console' => $off,
-                'traceable' => $off,
-                'twig' => $off,
-                'cache' => $off,
-                'doctrine' => $off + ['default_trace_ignore_enabled' => false, 'default_span_name_handler_enabled' => false],
-                'redis' => $off,
-                'predis' => $off,
-                'mailer' => $off,
-                'events' => $off + ['default_trace_ignore_enabled' => false, 'default_span_name_handler_enabled' => false],
-                'async' => $off,
-                'http_client' => $off
-            ],
-        ];
-    }
-
     public function testAlias(): void
     {
         $this->assertSame(Configuration::ALIAS, $this->extension->getAlias());
     }
 
-    public function testLoadRegistersCachedInstrumentationDefinition(): void
+    public function testCachedInstrumentationDefinition(): void
     {
         $container = $this->buildContainer($this->allDisabledConfig());
 
         $this->assertTrue($container->hasDefinition('danilovl.open_telemetry.cached_instrumentation'));
     }
 
-    public function testLoadRegistersCachedInstrumentationAlias(): void
+    public function testCachedInstrumentationAlias(): void
     {
         $container = $this->buildContainer($this->allDisabledConfig());
 
@@ -109,7 +68,7 @@ class OpenTelemetryExtensionTest extends TestCase
         $this->assertTrue($container->hasDefinition($id));
     }
 
-    public function testHttpRequestTraceIgnoreRegisteredByDefault(): void
+    public function testHttpTraceIgnoreOnByDefault(): void
     {
         $container = $this->buildContainer([
             'instrumentation' => [
@@ -120,7 +79,7 @@ class OpenTelemetryExtensionTest extends TestCase
         $this->assertTrue($container->hasDefinition(DefaultHttpRequestTraceIgnore::class));
     }
 
-    public function testHttpRequestTraceIgnoreRemovedWhenDisabled(): void
+    public function testHttpTraceIgnoreOff(): void
     {
         $container = $this->buildContainer([
             'instrumentation' => [
@@ -131,7 +90,7 @@ class OpenTelemetryExtensionTest extends TestCase
         $this->assertFalse($container->hasDefinition(DefaultHttpRequestTraceIgnore::class));
     }
 
-    public function testHttpRequestSubscriberRemovedWhenTracingDisabled(): void
+    public function testHttpSubscriberOffWithoutTracing(): void
     {
         $container = $this->buildContainer([
             'instrumentation' => [
@@ -147,7 +106,7 @@ class OpenTelemetryExtensionTest extends TestCase
         $this->assertFalse($container->hasDefinition(HttpRequestTracingSubscriber::class));
     }
 
-    public function testDoctrineSpanNameHandlerRegisteredByDefault(): void
+    public function testDoctrineSpanNameHandlerOnByDefault(): void
     {
         $container = $this->buildContainer([
             'instrumentation' => [
@@ -158,7 +117,7 @@ class OpenTelemetryExtensionTest extends TestCase
         $this->assertTrue($container->hasDefinition(DefaultDoctrineSpanNameHandler::class));
     }
 
-    public function testDoctrineSpanNameHandlerRemovedWhenDisabled(): void
+    public function testDoctrineSpanNameHandlerOff(): void
     {
         $container = $this->buildContainer([
             'instrumentation' => [
@@ -169,7 +128,7 @@ class OpenTelemetryExtensionTest extends TestCase
         $this->assertFalse($container->hasDefinition(DefaultDoctrineSpanNameHandler::class));
     }
 
-    public function testDoctrineTraceIgnoreRegisteredByDefault(): void
+    public function testDoctrineTraceIgnoreOnByDefault(): void
     {
         $container = $this->buildContainer([
             'instrumentation' => [
@@ -180,7 +139,7 @@ class OpenTelemetryExtensionTest extends TestCase
         $this->assertTrue($container->hasDefinition(DefaultDoctrineTraceIgnore::class));
     }
 
-    public function testDoctrineTraceIgnoreRemovedWhenDisabled(): void
+    public function testDoctrineTraceIgnoreOff(): void
     {
         $container = $this->buildContainer([
             'instrumentation' => [
@@ -191,7 +150,7 @@ class OpenTelemetryExtensionTest extends TestCase
         $this->assertFalse($container->hasDefinition(DefaultDoctrineTraceIgnore::class));
     }
 
-    public function testEventsSpanNameHandlerRegisteredByDefault(): void
+    public function testEventsSpanNameHandlerOnByDefault(): void
     {
         $container = $this->buildContainer([
             'instrumentation' => [
@@ -202,7 +161,7 @@ class OpenTelemetryExtensionTest extends TestCase
         $this->assertTrue($container->hasDefinition(DefaultEventSpanNameHandler::class));
     }
 
-    public function testEventsSpanNameHandlerRemovedWhenDisabled(): void
+    public function testEventsSpanNameHandlerOff(): void
     {
         $container = $this->buildContainer([
             'instrumentation' => [
@@ -250,7 +209,7 @@ class OpenTelemetryExtensionTest extends TestCase
         $this->assertFalse($container->hasDefinition(ConsoleTracingSubscriber::class));
     }
 
-    public function testLongRunningCommandRegisteredByDefault(): void
+    public function testLongRunningCommandOnByDefault(): void
     {
         $container = $this->buildContainer([
             'instrumentation' => [
@@ -259,11 +218,12 @@ class OpenTelemetryExtensionTest extends TestCase
         ]);
 
         $this->assertTrue($container->hasDefinition(DefaultLongRunningCommand::class));
-        $this->assertTrue($container->getDefinition(DefaultLongRunningCommand::class)->hasTag(InstrumentationTags::MESSENGER_LONG_RUNNING_COMMAND));
+        $hasTag = $container->getDefinition(DefaultLongRunningCommand::class)->hasTag(InstrumentationTags::MESSENGER_LONG_RUNNING_COMMAND);
+        $this->assertTrue($hasTag);
         $this->assertCount(1, $container->findTaggedServiceIds(InstrumentationTags::MESSENGER_LONG_RUNNING_COMMAND));
     }
 
-    public function testLongRunningCommandNotRegisteredWhenDisabled(): void
+    public function testLongRunningCommandOff(): void
     {
         $container = $this->buildContainer([
             'instrumentation' => [
@@ -296,7 +256,7 @@ class OpenTelemetryExtensionTest extends TestCase
         $this->assertFalse($definition->hasTag('container.excluded'));
     }
 
-    public function testRedisInstrumentationRegisteredWhenEnabled(): void
+    public function testRedisInstrumentationOn(): void
     {
         $container = $this->buildContainer([
             'instrumentation' => [
@@ -309,7 +269,7 @@ class OpenTelemetryExtensionTest extends TestCase
         $this->assertTrue($container->hasDefinition(PredisHookInstrumentation::class));
     }
 
-    public function testRedisInstrumentationRemovedWhenDisabled(): void
+    public function testRedisInstrumentationOff(): void
     {
         $container = $this->buildContainer([
             'instrumentation' => [
@@ -328,5 +288,46 @@ class OpenTelemetryExtensionTest extends TestCase
     {
         yield 'cached instrumentation' => ['danilovl.open_telemetry.cached_instrumentation'];
         yield 'resource info' => ['danilovl.open_telemetry.resource_info'];
+    }
+
+    /**
+     * @param array<string, mixed> $config
+     */
+    private function buildContainer(array $config = []): ContainerBuilder
+    {
+        $container = new ContainerBuilder;
+        $this->extension->load([$config], $container);
+
+        return $container;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function allDisabledConfig(): array
+    {
+        $off = [
+            'enabled' => false,
+            'tracing' => ['enabled' => false],
+            'metering' => ['enabled' => false]
+        ];
+
+        return [
+            'instrumentation' => [
+                'http_server' => $off + ['default_trace_ignore_enabled' => false],
+                'messenger' => $off + ['long_running_command_enabled' => false],
+                'console' => $off,
+                'traceable' => $off,
+                'twig' => $off,
+                'cache' => $off,
+                'doctrine' => $off + ['default_trace_ignore_enabled' => false, 'default_span_name_handler_enabled' => false],
+                'redis' => $off,
+                'predis' => $off,
+                'mailer' => $off,
+                'events' => $off + ['default_trace_ignore_enabled' => false, 'default_span_name_handler_enabled' => false],
+                'async' => $off,
+                'http_client' => $off
+            ],
+        ];
     }
 }

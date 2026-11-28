@@ -23,8 +23,9 @@ final class HeaderBagPropagationGetter implements PropagationGetterInterface
         if (!$carrier instanceof HeaderBag) {
             return [];
         }
+        $keys = array_keys($carrier->all());
 
-        return array_map('strval', array_keys($carrier->all()));
+        return array_map('strval', $keys);
     }
 
     /**
@@ -38,6 +39,12 @@ final class HeaderBagPropagationGetter implements PropagationGetterInterface
 
         $values = $carrier->all($key);
 
-        return $values === [] ? null : implode(',', array_map('strval', $values));
+        if ($values === []) {
+            return null;
+        }
+
+        $stringValues = array_map('strval', $values);
+
+        return implode(',', $stringValues);
     }
 }

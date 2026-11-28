@@ -42,40 +42,6 @@ class DependencyResolutionTest extends TestCase
         $this->extension->hookApiOverride = true;
     }
 
-    /**
-     * @param array<string, mixed> $config
-     */
-    private function load(array $config = []): ContainerBuilder
-    {
-        $container = new ContainerBuilder;
-        $this->extension->load([$config], $container);
-
-        return $container;
-    }
-
-    private function isRegistered(ContainerBuilder $container, string $id): bool
-    {
-        return $container->hasDefinition($id) && !$container->getDefinition($id)->hasTag('container.excluded');
-    }
-
-    private function simulateNothingInstalled(): void
-    {
-        $this->extension->hookApiOverride = false;
-        $this->extension->extensionOverrides = ['redis' => false];
-        $this->extension->interfaceOverrides = [
-            'Predis\ClientInterface' => false,
-            'Symfony\Component\Messenger\MessageBusInterface' => false,
-            'Doctrine\DBAL\Driver' => false,
-            'Symfony\Component\Mailer\MailerInterface' => false,
-            'Symfony\Contracts\HttpClient\HttpClientInterface' => false,
-        ];
-        $this->extension->classOverrides = [
-            'Twig\Environment' => false,
-            'Danilovl\AsyncBundle\AsyncBundle' => false,
-            'Symfony\Component\Console\Application' => false,
-        ];
-    }
-
     public function testDefaultConfigWithoutOptionalPackages(): void
     {
         $this->simulateNothingInstalled();
@@ -128,21 +94,6 @@ class DependencyResolutionTest extends TestCase
         $this->load(['instrumentation' => [$key => ['enabled' => true]]]);
     }
 
-    public static function provideEnabledWithMissingDependencyFailsCases(): Generator
-    {
-        yield 'predis package missing' => ['predis', 'predis/predis', ['Predis\ClientInterface' => false]];
-        yield 'predis without ext-opentelemetry' => ['predis', 'opentelemetry', [], [], [], false];
-        yield 'redis extension missing' => ['redis', '"redis"', [], [], ['redis' => false]];
-        yield 'redis without ext-opentelemetry' => ['redis', 'opentelemetry', [], [], ['redis' => true], false];
-        yield 'messenger missing' => ['messenger', 'symfony/messenger', ['Symfony\Component\Messenger\MessageBusInterface' => false]];
-        yield 'doctrine missing' => ['doctrine', 'doctrine/dbal', ['Doctrine\DBAL\Driver' => false]];
-        yield 'twig missing' => ['twig', 'twig/twig', [], ['Twig\Environment' => false]];
-        yield 'console missing' => ['console', 'symfony/console', [], ['Symfony\Component\Console\Application' => false]];
-        yield 'async missing' => ['async', 'async-bundle', [], ['Danilovl\AsyncBundle\AsyncBundle' => false]];
-        yield 'mailer missing' => ['mailer', 'symfony/mailer', ['Symfony\Component\Mailer\MailerInterface' => false]];
-        yield 'http client missing' => ['http_client', 'symfony/http-client', ['Symfony\Contracts\HttpClient\HttpClientInterface' => false]];
-    }
-
     public function testHttpClientContractsOnlyNotEnough(): void
     {
         $this->extension->traitOverrides = ['Symfony\Component\HttpClient\AsyncDecoratorTrait' => false];
@@ -157,20 +108,6 @@ class DependencyResolutionTest extends TestCase
         $container = $this->load(['instrumentation' => ['messenger' => ['enabled' => false]]]);
 
         $this->assertFalse($this->isRegistered($container, MessageBusTracingMiddleware::class));
-    }
-
-    /**
-     * @return array{0: Definition, 1: bool}
-     */
-    private function scope(ContainerBuilder $container, string $key): array
-    {
-        $definition = $container->getDefinition(OpenTelemetryExtension::scopeServiceId($key));
-        $this->assertSame(ScopedInstrumentation::class, $definition->getClass());
-
-        /** @var bool $tracingEnabled */
-        $tracingEnabled = $definition->getArgument(1);
-
-        return [$definition, $tracingEnabled];
     }
 
     public function testTracingOffMeteringOnUsesNoopTracer(): void
@@ -278,11 +215,77 @@ class DependencyResolutionTest extends TestCase
         $this->assertFalse($container->getParameter(OpenTelemetryExtension::PARAMETER_SANITIZE_SQL));
 
         $parameter = '%' . OpenTelemetryExtension::PARAMETER_SENSITIVE_QUERY_PARAMETERS . '%';
-        $this->assertSame($parameter, $container->getDefinition(HttpRequestTracingSubscriber::class)->getArgument('$sensitiveQueryParameters'));
-        $this->assertSame($parameter, $container->getDefinition(HttpTracingMiddleware::class)->getArgument('$sensitiveQueryParameters'));
+        $sensitiveQueryParameters = $container->getDefinition(HttpRequestTracingSubscriber::class)->getArgument('$sensitiveQueryParameters');
+        $this->assertSame($parameter, $sensitiveQueryParameters);
+        $sensitiveQueryParameters = $container->getDefinition(HttpTracingMiddleware::class)->getArgument('$sensitiveQueryParameters');
+        $this->assertSame($parameter, $sensitiveQueryParameters);
+        $sanitizeSql = $container->getDefinition(TracingDbalMiddleware::class)->getArgument('$sanitizeSql');
         $this->assertSame(
             '%' . OpenTelemetryExtension::PARAMETER_SANITIZE_SQL . '%',
-            $container->getDefinition(TracingDbalMiddleware::class)->getArgument('$sanitizeSql')
+            $sanitizeSql
         );
+    }
+
+    public static function provideEnabledWithMissingDependencyFailsCases(): Generator
+    {
+        yield 'predis package missing' => ['predis', 'predis/predis', ['Predis\ClientInterface' => false]];
+        yield 'predis without ext-opentelemetry' => ['predis', 'opentelemetry', [], [], [], false];
+        yield 'redis extension missing' => ['redis', '"redis"', [], [], ['redis' => false]];
+        yield 'redis without ext-opentelemetry' => ['redis', 'opentelemetry', [], [], ['redis' => true], false];
+        yield 'messenger missing' => ['messenger', 'symfony/messenger', ['Symfony\Component\Messenger\MessageBusInterface' => false]];
+        yield 'doctrine missing' => ['doctrine', 'doctrine/dbal', ['Doctrine\DBAL\Driver' => false]];
+        yield 'twig missing' => ['twig', 'twig/twig', [], ['Twig\Environment' => false]];
+        yield 'console missing' => ['console', 'symfony/console', [], ['Symfony\Component\Console\Application' => false]];
+        yield 'async missing' => ['async', 'async-bundle', [], ['Danilovl\AsyncBundle\AsyncBundle' => false]];
+        yield 'mailer missing' => ['mailer', 'symfony/mailer', ['Symfony\Component\Mailer\MailerInterface' => false]];
+        yield 'http client missing' => ['http_client', 'symfony/http-client', ['Symfony\Contracts\HttpClient\HttpClientInterface' => false]];
+    }
+
+    /**
+     * @param array<string, mixed> $config
+     */
+    private function load(array $config = []): ContainerBuilder
+    {
+        $container = new ContainerBuilder;
+        $this->extension->load([$config], $container);
+
+        return $container;
+    }
+
+    private function isRegistered(ContainerBuilder $container, string $id): bool
+    {
+        return $container->hasDefinition($id) && !$container->getDefinition($id)->hasTag('container.excluded');
+    }
+
+    private function simulateNothingInstalled(): void
+    {
+        $this->extension->hookApiOverride = false;
+        $this->extension->extensionOverrides = ['redis' => false];
+        $this->extension->interfaceOverrides = [
+            'Predis\ClientInterface' => false,
+            'Symfony\Component\Messenger\MessageBusInterface' => false,
+            'Doctrine\DBAL\Driver' => false,
+            'Symfony\Component\Mailer\MailerInterface' => false,
+            'Symfony\Contracts\HttpClient\HttpClientInterface' => false,
+        ];
+        $this->extension->classOverrides = [
+            'Twig\Environment' => false,
+            'Danilovl\AsyncBundle\AsyncBundle' => false,
+            'Symfony\Component\Console\Application' => false,
+        ];
+    }
+
+    /**
+     * @return array{0: Definition, 1: bool}
+     */
+    private function scope(ContainerBuilder $container, string $key): array
+    {
+        $definition = $container->getDefinition(OpenTelemetryExtension::scopeServiceId($key));
+        $this->assertSame(ScopedInstrumentation::class, $definition->getClass());
+
+        /** @var bool $tracingEnabled */
+        $tracingEnabled = $definition->getArgument(1);
+
+        return [$definition, $tracingEnabled];
     }
 }

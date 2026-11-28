@@ -32,12 +32,14 @@ final class TraceableHookCompilerPass implements CompilerPassInterface
 
             $reflection = new ReflectionClass($className);
             $classTraceable = $this->resolveTraceableFromClass($reflection);
+            $hasTraceableMethod = $this->hasTraceableMethod($reflection);
 
-            if (!$classTraceable instanceof Traceable && !$this->hasTraceableMethod($reflection)) {
+            if (!$classTraceable instanceof Traceable && !$hasTraceableMethod) {
                 continue;
             }
+            $methods = $reflection->getMethods(ReflectionMethod::IS_PUBLIC);
 
-            foreach ($reflection->getMethods(ReflectionMethod::IS_PUBLIC) as $method) {
+            foreach ($methods as $method) {
                 if ($method->isAbstract() || $method->isConstructor() || $method->isDestructor()) {
                     continue;
                 }
@@ -57,8 +59,9 @@ final class TraceableHookCompilerPass implements CompilerPassInterface
                 if ($traceable->handler !== TraceableHandler::HOOK) {
                     continue;
                 }
+                $key = $className . '::' . $methodName;
 
-                $hooks[$className . '::' . $methodName] = [
+                $hooks[$key] = [
                     'class' => $className,
                     'method' => $methodName,
                     'name' => $traceable->name,
@@ -68,7 +71,8 @@ final class TraceableHookCompilerPass implements CompilerPassInterface
         }
 
         $traceableHookSubscriberId = TraceableHookSubscriber::class;
-        if (!$container->hasDefinition($traceableHookSubscriberId)) {
+        $hasDefinition = $container->hasDefinition($traceableHookSubscriberId);
+        if (!$hasDefinition) {
             return;
         }
 
@@ -82,8 +86,10 @@ final class TraceableHookCompilerPass implements CompilerPassInterface
      */
     private function hasTraceableMethod(ReflectionClass $reflection): bool
     {
-        foreach ($reflection->getMethods(ReflectionMethod::IS_PUBLIC) as $method) {
-            if ($this->resolveTraceableFromMethod($method) instanceof Traceable) {
+        $methods = $reflection->getMethods(ReflectionMethod::IS_PUBLIC);
+        foreach ($methods as $method) {
+            $traceableFromMethod = $this->resolveTraceableFromMethod($method);
+            if ($traceableFromMethod instanceof Traceable) {
                 return true;
             }
         }

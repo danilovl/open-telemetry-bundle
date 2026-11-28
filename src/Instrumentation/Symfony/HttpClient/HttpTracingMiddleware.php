@@ -102,7 +102,8 @@ final class HttpTracingMiddleware implements HttpClientInterface, ResetInterface
         }
 
         foreach ($this->httpClientTraceIgnores as $httpClientTraceIgnore) {
-            if ($httpClientTraceIgnore->shouldIgnore($spanName, $method, $url, $options)) {
+            $shouldIgnore = $httpClientTraceIgnore->shouldIgnore($spanName, $method, $url, $options);
+            if ($shouldIgnore) {
                 return $this->client->request($method, $url, $options);
             }
         }
@@ -116,8 +117,9 @@ final class HttpTracingMiddleware implements HttpClientInterface, ResetInterface
             ->setSpanKind(SpanKind::KIND_CLIENT)
             ->setAttribute(HttpAttributes::HTTP_REQUEST_METHOD, $method)
             ->setAttribute(UrlAttributes::URL_FULL, UrlHelper::sanitize($url, $this->sensitiveQueryParameters));
+        $attributeValues = self::resolveDependencyAttributes($url);
 
-        foreach (self::resolveDependencyAttributes($url) as $attributeName => $attributeValue) {
+        foreach ($attributeValues as $attributeName => $attributeValue) {
             $spanBuilder->setAttribute($attributeName, $attributeValue);
         }
 

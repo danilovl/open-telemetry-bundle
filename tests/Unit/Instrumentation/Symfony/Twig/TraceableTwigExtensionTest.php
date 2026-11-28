@@ -20,11 +20,6 @@ class TraceableTwigExtensionTest extends TestCase
 {
     use InMemoryTelemetryTrait;
 
-    private function extension(): TraceableTwigExtension
-    {
-        return new TraceableTwigExtension(ScopedInstrumentation::create(TraceableTwigExtension::INSTRUMENTATION_NAME));
-    }
-
     public function testRenderingProducesNestedSpans(): void
     {
         $loader = new ArrayLoader([
@@ -72,7 +67,8 @@ class TraceableTwigExtensionTest extends TestCase
         $this->assertSame(0, $extension->getOpenSpanCount());
         $broken = $this->telemetry->span('twig broken.html.twig');
         $page = $this->telemetry->span('twig page.html.twig');
-        $this->assertSame(StatusCode::STATUS_ERROR, $broken->getStatus()->getCode());
+        $code = $broken->getStatus()->getCode();
+        $this->assertSame(StatusCode::STATUS_ERROR, $code);
         $this->assertSame($page->getSpanId(), $broken->getParentSpanId());
     }
 
@@ -89,8 +85,9 @@ class TraceableTwigExtensionTest extends TestCase
 
         $innerSpan = $this->telemetry->span('twig inner.html.twig');
         $outerSpan = $this->telemetry->span('twig outer.html.twig');
+        $code = $innerSpan->getStatus()->getCode();
 
-        $this->assertSame(StatusCode::STATUS_ERROR, $innerSpan->getStatus()->getCode());
+        $this->assertSame(StatusCode::STATUS_ERROR, $code);
         $this->assertSame($outerSpan->getSpanId(), $innerSpan->getParentSpanId());
         $this->assertSame(0, $extension->getOpenSpanCount());
     }
@@ -101,5 +98,10 @@ class TraceableTwigExtensionTest extends TestCase
         $extension->leave(new Profile);
 
         $this->assertCount(0, $this->telemetry->spans());
+    }
+
+    private function extension(): TraceableTwigExtension
+    {
+        return new TraceableTwigExtension(ScopedInstrumentation::create(TraceableTwigExtension::INSTRUMENTATION_NAME));
     }
 }

@@ -31,27 +31,17 @@ class SpanRecordingTest extends TestCase
         static::$kernel->boot();
     }
 
+    public static function tearDownAfterClass(): void
+    {
+        static::$kernel->shutdown();
+    }
+
     protected function setUp(): void
     {
         /** @var RecordingTracerProviderFactory $factory */
         $factory = static::$kernel->getContainer()->get(DefaultTracerProviderFactory::class);
         $this->provider = $factory->getProvider();
         $this->provider->reset();
-    }
-
-    private function handle(string $path, string $method = 'GET'): Response
-    {
-        $request = Request::create($path, $method);
-        $response = static::$kernel->handle($request);
-        static::$kernel->terminate($request, $response);
-
-        return $response;
-    }
-
-    private function findSpan(string $name): ?RecordingSpan
-    {
-        return array_find($this->provider->getSpans(), static fn (RecordingSpan $span): bool => $span->getName() === $name);
-
     }
 
     #[DataProvider('provideHttpSpanNameCases')]
@@ -94,11 +84,6 @@ class SpanRecordingTest extends TestCase
         $this->assertCount(0, $this->provider->getSpans());
     }
 
-    public static function tearDownAfterClass(): void
-    {
-        static::$kernel->shutdown();
-    }
-
     public static function provideHttpSpanNameCases(): Generator
     {
         yield 'home' => ['/', 'GET /'];
@@ -123,5 +108,20 @@ class SpanRecordingTest extends TestCase
         yield 'wdt token' => ['/_wdt/token123'];
         yield 'wdt long token' => ['/_wdt/abc-def-123'];
         yield 'wdt nested' => ['/_wdt/a/b/c'];
+    }
+
+    private function handle(string $path, string $method = 'GET'): Response
+    {
+        $request = Request::create($path, $method);
+        $response = static::$kernel->handle($request);
+        static::$kernel->terminate($request, $response);
+
+        return $response;
+    }
+
+    private function findSpan(string $name): ?RecordingSpan
+    {
+        return array_find($this->provider->getSpans(), static fn (RecordingSpan $span): bool => $span->getName() === $name);
+
     }
 }

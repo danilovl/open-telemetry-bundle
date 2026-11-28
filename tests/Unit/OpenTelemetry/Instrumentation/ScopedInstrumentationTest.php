@@ -17,7 +17,8 @@ class ScopedInstrumentationTest extends TestCase
         $instrumentation->tracer()->spanBuilder('span')->startSpan()->end();
 
         $span = $this->telemetry->span('span');
-        $this->assertSame('danilovl.test', $span->getInstrumentationScope()->getName());
+        $name = $span->getInstrumentationScope()->getName();
+        $this->assertSame('danilovl.test', $name);
         $this->assertTrue($instrumentation->isTracingEnabled());
     }
 
@@ -49,7 +50,9 @@ class ScopedInstrumentationTest extends TestCase
         $parent->end();
 
         $this->assertSame(['child', 'parent'], $this->telemetry->spanNames());
-        $this->assertSame($parent->getContext()->getSpanId(), $this->telemetry->span('child')->getParentSpanId());
+        $spanId = $parent->getContext()->getSpanId();
+        $parentSpanId = $this->telemetry->span('child')->getParentSpanId();
+        $this->assertSame($spanId, $parentSpanId);
     }
 
     public function testMeterIsAvailableWhenTracingDisabled(): void

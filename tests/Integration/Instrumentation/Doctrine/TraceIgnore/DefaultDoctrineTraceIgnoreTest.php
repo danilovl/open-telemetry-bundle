@@ -79,7 +79,7 @@ class DefaultDoctrineTraceIgnoreTest extends TestCase
         $this->assertFalse($this->traceIgnore->shouldIgnore('db.query', []));
     }
 
-    public function testUnknownSpanNameWithNormalSqlNotIgnored(): void
+    public function testUnknownSpanNormalSqlKept(): void
     {
         $context = [DoctrineContextAttribute::SQL->value => 'SELECT id FROM products'];
 
@@ -93,7 +93,7 @@ class DefaultDoctrineTraceIgnoreTest extends TestCase
         $this->assertTrue($this->traceIgnore->shouldIgnore('db.query', $context));
     }
 
-    public function testRegistryWithNoManagersDoesNotIgnoreNormalSql(): void
+    public function testNoManagersKeepNormalSql(): void
     {
         $registry = $this->createStub(ManagerRegistry::class);
         $registry->method('getManagers')->willReturn([]);
@@ -104,7 +104,7 @@ class DefaultDoctrineTraceIgnoreTest extends TestCase
         $this->assertFalse($traceIgnore->shouldIgnore('db.query', $context));
     }
 
-    public function testRegistryWithKnownTableIgnoresUnknownSql(): void
+    public function testKnownTableIgnoresUnknownSql(): void
     {
         $metadata = $this->createStub(ClassMetadata::class);
         $metadata->method('getTableName')->willReturn('users');
@@ -170,7 +170,7 @@ class DefaultDoctrineTraceIgnoreTest extends TestCase
         $traceIgnore->shouldIgnore('db.query', $context);
     }
 
-    public function testRegistryThrowingExceptionDoesNotIgnore(): void
+    public function testThrowingRegistryDoesNotIgnore(): void
     {
         $registry = $this->createStub(ManagerRegistry::class);
         $registry->method('getManagers')->willThrowException(new RuntimeException('connection failed'));
@@ -234,7 +234,7 @@ class DefaultDoctrineTraceIgnoreTest extends TestCase
         ]));
     }
 
-    public function testIgnoredSpanNameTakesPrecedenceOverSql(): void
+    public function testIgnoredSpanNameBeatsSql(): void
     {
         $context = [DoctrineContextAttribute::SQL->value => 'SELECT id FROM users'];
         $this->assertTrue($this->traceIgnore->shouldIgnore('db.connection', $context));

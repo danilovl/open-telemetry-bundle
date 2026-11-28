@@ -116,54 +116,63 @@ class TestKernel extends Kernel
         $container->addCompilerPass(new class() implements CompilerPassInterface {
             public function process(ContainerBuilder $container): void
             {
-                if ($container->hasDefinition(DefaultTracerProviderFactory::class)) {
+                $hasDefinition = $container->hasDefinition(DefaultTracerProviderFactory::class);
+                if ($hasDefinition) {
                     $container->getDefinition(DefaultTracerProviderFactory::class)
                         ->setClass(RecordingTracerProviderFactory::class)
                         ->setArguments([])
                         ->setPublic(true);
                 }
+                $hasDefinition = $container->hasDefinition(TracerProviderFactoryInterface::class);
 
-                if ($container->hasDefinition(TracerProviderFactoryInterface::class)) {
+                if ($hasDefinition) {
                     $container->getDefinition(TracerProviderFactoryInterface::class)
                         ->setClass(RecordingTracerProviderFactory::class)
                         ->setArguments([])
                         ->setPublic(true);
                 }
+                $hasDefinition = $container->hasDefinition(DefaultMeterProviderFactory::class);
 
-                if ($container->hasDefinition(DefaultMeterProviderFactory::class)) {
+                if ($hasDefinition) {
                     $container->getDefinition(DefaultMeterProviderFactory::class)
                         ->setClass(MockMeterProviderFactory::class)
                         ->setArguments([])
                         ->setPublic(true);
                 }
+                $hasDefinition = $container->hasDefinition(DefaultLoggerProviderFactory::class);
 
-                if ($container->hasDefinition(DefaultLoggerProviderFactory::class)) {
+                if ($hasDefinition) {
                     $container->getDefinition(DefaultLoggerProviderFactory::class)
                         ->setClass(MockLoggerProviderFactory::class)
                         ->setArguments([])
                         ->setPublic(true);
                 }
+                $hasDefinition = $container->hasDefinition('danilovl.open_telemetry.cached_instrumentation');
 
-                if ($container->hasDefinition('danilovl.open_telemetry.cached_instrumentation')) {
+                if ($hasDefinition) {
                     $container->getDefinition('danilovl.open_telemetry.cached_instrumentation')
                         ->setPublic(true);
                 }
+                $hasDefinition = $container->hasDefinition(TracerProviderInterface::class);
 
-                if ($container->hasDefinition(TracerProviderInterface::class)) {
+                if ($hasDefinition) {
                     $container->getDefinition(TracerProviderInterface::class)
                         ->setPublic(true);
                 }
+                $hasDefinition = $container->hasDefinition(\OpenTelemetry\API\Trace\TracerProviderInterface::class);
 
-                if ($container->hasDefinition(\OpenTelemetry\API\Trace\TracerProviderInterface::class)) {
+                if ($hasDefinition) {
                     $container->getDefinition(\OpenTelemetry\API\Trace\TracerProviderInterface::class)
                         ->setPublic(true);
                 }
+                $hasDefinition = $container->hasDefinition('event_dispatcher');
 
-                if ($container->hasDefinition('event_dispatcher')) {
+                if ($hasDefinition) {
                     $container->getDefinition('event_dispatcher')->setPublic(true);
                 }
+                $hasDefinition = $container->hasDefinition('console.error_listener');
 
-                if ($container->hasDefinition('console.error_listener')) {
+                if ($hasDefinition) {
                     $container->getDefinition('console.error_listener')
                         ->setPublic(true)
                         ->setArgument(0, null);

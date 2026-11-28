@@ -144,7 +144,8 @@ final class TraceableSubscriber implements EventSubscriberInterface
         }
 
         foreach ($this->traceableTraceIgnores as $traceableTraceIgnore) {
-            if ($traceableTraceIgnore->shouldIgnore($spanName, $context)) {
+            $shouldIgnore = $traceableTraceIgnore->shouldIgnore($spanName, $context);
+            if ($shouldIgnore) {
                 return;
             }
         }
@@ -176,7 +177,8 @@ final class TraceableSubscriber implements EventSubscriberInterface
 
     public function onHttpException(ExceptionEvent $event): void
     {
-        $span = ($this->contextMap[$event->getRequest()] ?? null)?->span;
+        $request = $event->getRequest();
+        $span = ($this->contextMap[$request] ?? null)?->span;
 
         if (!$span instanceof SpanInterface) {
             return;
@@ -203,14 +205,16 @@ final class TraceableSubscriber implements EventSubscriberInterface
 
     public function onHttpTerminate(TerminateEvent $event): void
     {
-        $context = $this->contextMap[$event->getRequest()] ?? null;
+        $request = $event->getRequest();
+        $context = $this->contextMap[$request] ?? null;
 
         if (!$context instanceof TraceableTracingContext) {
             return;
         }
 
         $context->finish();
-        unset($this->contextMap[$event->getRequest()]);
+        $request = $event->getRequest();
+        unset($this->contextMap[$request]);
     }
 
     public function onConsoleCommand(ConsoleCommandEvent $event): void
@@ -245,7 +249,8 @@ final class TraceableSubscriber implements EventSubscriberInterface
         }
 
         foreach ($this->traceableTraceIgnores as $traceableTraceIgnore) {
-            if ($traceableTraceIgnore->shouldIgnore($spanName, $context)) {
+            $shouldIgnore = $traceableTraceIgnore->shouldIgnore($spanName, $context);
+            if ($shouldIgnore) {
                 return;
             }
         }
@@ -325,8 +330,9 @@ final class TraceableSubscriber implements EventSubscriberInterface
         }
 
         $reflectionClass = new ReflectionClass($object);
+        $hasMethod = $reflectionClass->hasMethod($methodName);
 
-        if ($reflectionClass->hasMethod($methodName)) {
+        if ($hasMethod) {
             $methodTraceable = $this->resolveMethodTraceable($reflectionClass->getMethod($methodName));
 
             if ($methodTraceable instanceof Traceable) {

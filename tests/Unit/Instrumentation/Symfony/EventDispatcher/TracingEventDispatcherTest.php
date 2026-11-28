@@ -23,23 +23,6 @@ class TracingEventDispatcherTest extends TestCase
 {
     use InMemoryTelemetryTrait;
 
-    private function dispatchInsideParent(object $event): void
-    {
-        $inner = new EventDispatcher;
-        $instrumentation = ScopedInstrumentation::create(TracingEventDispatcher::INSTRUMENTATION_NAME);
-        $dispatcher = new TracingEventDispatcher($inner, $instrumentation);
-
-        $parent = $this->telemetry->tracerProvider->getTracer('test')->spanBuilder('parent')->startSpan();
-        $scope = $parent->activate();
-
-        try {
-            $dispatcher->dispatch($event);
-        } finally {
-            $scope->detach();
-            $parent->end();
-        }
-    }
-
     public function testRegularEventIsTraced(): void
     {
         $this->dispatchInsideParent(new stdClass);
@@ -69,5 +52,22 @@ class TracingEventDispatcherTest extends TestCase
         $this->dispatchInsideParent($event);
 
         $this->assertSame(['parent'], $this->telemetry->spanNames());
+    }
+
+    private function dispatchInsideParent(object $event): void
+    {
+        $inner = new EventDispatcher;
+        $instrumentation = ScopedInstrumentation::create(TracingEventDispatcher::INSTRUMENTATION_NAME);
+        $dispatcher = new TracingEventDispatcher($inner, $instrumentation);
+
+        $parent = $this->telemetry->tracerProvider->getTracer('test')->spanBuilder('parent')->startSpan();
+        $scope = $parent->activate();
+
+        try {
+            $dispatcher->dispatch($event);
+        } finally {
+            $scope->detach();
+            $parent->end();
+        }
     }
 }

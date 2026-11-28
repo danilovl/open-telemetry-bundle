@@ -56,7 +56,8 @@ final class MessengerFlushSubscriber implements EventSubscriberInterface
         }
 
         foreach ($this->longRunningCommands as $longRunningCommand) {
-            if ($longRunningCommand->isLongRunning($commandName)) {
+            $isLongRunning = $longRunningCommand->isLongRunning($commandName);
+            if ($isLongRunning) {
                 $this->isLongRunningCommand = true;
 
                 return;

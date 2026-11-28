@@ -62,7 +62,7 @@ class DefaultEventSpanNameHandlerTest extends TestCase
         );
     }
 
-    public function testAnonymousClassReturnsEventDispatchPrefix(): void
+    public function testAnonymousClassUsesDispatchPrefix(): void
     {
         $event = new class ( ) {};
         $result = $this->handler->process('original.span', $event);
@@ -98,7 +98,7 @@ class DefaultEventSpanNameHandlerTest extends TestCase
         $this->assertSame($expected, $this->handler->process('span', $event));
     }
 
-    public function testProcessWithNullEventNameUsesClassShortName(): void
+    public function testNullEventNameUsesShortName(): void
     {
         $event = new PaymentProcessedEvent;
         $resultWithNull = $this->handler->process('span', $event, null);

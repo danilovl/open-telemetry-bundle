@@ -39,27 +39,6 @@ class MailerTracingSubscriberTest extends TestCase
         );
     }
 
-    private function email(): Email
-    {
-        return new Email()->from('from@example.com')->to('to@example.com')->subject('Hi')->text('Body');
-    }
-
-    private function envelope(): Envelope
-    {
-        $sender = new Address('from@example.com');
-        $recipient = new Address('to@example.com');
-
-        return new Envelope($sender, [$recipient]);
-    }
-
-    private function openSpans(): int
-    {
-        /** @var array<int, mixed> $spans */
-        $spans = new ReflectionProperty(MailerTracingSubscriber::class, 'spans')->getValue($this->subscriber);
-
-        return count($spans);
-    }
-
     public function testSentMessageCreatesProducerSpan(): void
     {
         $email = $this->email();
@@ -72,8 +51,10 @@ class MailerTracingSubscriberTest extends TestCase
 
         $span = $this->telemetry->span('mailer send');
         $this->assertSame(SpanKind::KIND_PRODUCER, $span->getKind());
-        $this->assertSame('smtp://localhost', $span->getAttributes()->get('email.transport'));
-        $this->assertNotNull($span->getAttributes()->get('email.message_id'));
+        $emailTransport = $span->getAttributes()->get('email.transport');
+        $this->assertSame('smtp://localhost', $emailTransport);
+        $emailMessageId = $span->getAttributes()->get('email.message_id');
+        $this->assertNotNull($emailMessageId);
         $this->assertSame(0, $this->openSpans());
     }
 
@@ -94,11 +75,35 @@ class MailerTracingSubscriberTest extends TestCase
         $error = new RuntimeException('SMTP down');
 
         $this->subscriber->onMessage($messageEvent);
-        $this->subscriber->onFailed(new FailedMessageEvent($email, $error));
+        $failedMessageEvent = new FailedMessageEvent($email, $error);
+        $this->subscriber->onFailed($failedMessageEvent);
 
         $span = $this->telemetry->span('mailer send');
-        $this->assertSame(StatusCode::STATUS_ERROR, $span->getStatus()->getCode());
-        $this->assertSame('SMTP down', $span->getStatus()->getDescription());
+        $code = $span->getStatus()->getCode();
+        $this->assertSame(StatusCode::STATUS_ERROR, $code);
+        $description = $span->getStatus()->getDescription();
+        $this->assertSame('SMTP down', $description);
         $this->assertSame(0, $this->openSpans());
+    }
+
+    private function email(): Email
+    {
+        return new Email()->from('from@example.com')->to('to@example.com')->subject('Hi')->text('Body');
+    }
+
+    private function envelope(): Envelope
+    {
+        $sender = new Address('from@example.com');
+        $recipient = new Address('to@example.com');
+
+        return new Envelope($sender, [$recipient]);
+    }
+
+    private function openSpans(): int
+    {
+        /** @var array<int, mixed> $spans */
+        $spans = new ReflectionProperty(MailerTracingSubscriber::class, 'spans')->getValue($this->subscriber);
+
+        return count($spans);
     }
 }

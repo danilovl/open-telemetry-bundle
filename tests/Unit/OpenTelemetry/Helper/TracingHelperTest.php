@@ -37,26 +37,26 @@ class TracingHelperTest extends TestCase
         $this->assertSame($date->format(DATE_ATOM), $result);
     }
 
-    public function testNormalizeAttributeValueDateTimeMutable(): void
+    public function testNormalizeMutableDateTime(): void
     {
         $date = new DateTime('2024-06-01T12:00:00+00:00');
         $result = TracingHelper::normalizeAttributeValue($date);
         $this->assertSame($date->format(DATE_ATOM), $result);
     }
 
-    public function testExtractTracingAttributesFromObjectReturnsEmpty(): void
+    public function testObjectGivesNoTracingAttributes(): void
     {
         $result = TracingHelper::extractTracingAttributesFromObject(new stdClass);
         $this->assertSame([], $result);
     }
 
-    public function testExtractTracingAttributesFromThrowableWithoutPrevious(): void
+    public function testThrowableAttributesWithoutPrevious(): void
     {
         $result = TracingHelper::extractTracingAttributesFromObject(new Exception('test'));
         $this->assertSame([], $result);
     }
 
-    public function testExtractTracingAttributesFromThrowableWithPrevious(): void
+    public function testThrowableAttributesWithPrevious(): void
     {
         $previous = new RuntimeException('previous');
         $exception = new Exception('outer', 0, $previous);

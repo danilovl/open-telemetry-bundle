@@ -107,7 +107,8 @@ final class TraceableDriver extends AbstractDriverMiddleware
         }
 
         foreach ($this->doctrineTraceIgnores as $doctrineTraceIgnore) {
-            if (!$doctrineTraceIgnore->shouldIgnore($spanName, $context)) {
+            $shouldIgnore = $doctrineTraceIgnore->shouldIgnore($spanName, $context);
+            if (!$shouldIgnore) {
                 continue;
             }
 

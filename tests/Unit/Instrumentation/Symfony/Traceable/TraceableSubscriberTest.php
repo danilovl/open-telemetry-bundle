@@ -24,21 +24,6 @@ class TraceableSubscriberTest extends TestCase
 {
     use InMemoryTelemetryTrait;
 
-    private function handle(callable $controller): void
-    {
-        $instrumentation = ScopedInstrumentation::create(TraceableSubscriber::INSTRUMENTATION_NAME);
-        $subscriber = new TraceableSubscriber($instrumentation);
-        $kernel = $this->createStub(HttpKernelInterface::class);
-        $request = new Request;
-        $response = new Response;
-
-        $controllerEvent = new ControllerEvent($kernel, $controller, $request, HttpKernelInterface::MAIN_REQUEST);
-        $terminateEvent = new TerminateEvent($kernel, $request, $response);
-
-        $subscriber->onController($controllerEvent);
-        $subscriber->onHttpTerminate($terminateEvent);
-    }
-
     public function testInvokableControllerIsTraced(): void
     {
         $this->handle(new TraceableInvokableController);
@@ -65,6 +50,21 @@ class TraceableSubscriberTest extends TestCase
         $this->handle(static fn (): Response => new Response);
 
         $this->assertSame([], $this->telemetry->spanNames());
+    }
+
+    private function handle(callable $controller): void
+    {
+        $instrumentation = ScopedInstrumentation::create(TraceableSubscriber::INSTRUMENTATION_NAME);
+        $subscriber = new TraceableSubscriber($instrumentation);
+        $kernel = $this->createStub(HttpKernelInterface::class);
+        $request = new Request;
+        $response = new Response;
+
+        $controllerEvent = new ControllerEvent($kernel, $controller, $request, HttpKernelInterface::MAIN_REQUEST);
+        $terminateEvent = new TerminateEvent($kernel, $request, $response);
+
+        $subscriber->onController($controllerEvent);
+        $subscriber->onHttpTerminate($terminateEvent);
     }
 }
 

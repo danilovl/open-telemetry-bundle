@@ -44,15 +44,17 @@ final class DefaultDoctrineTraceIgnore implements DoctrineTraceIgnoreInterface
         if (in_array($spanName, self::IGNORED_SPAN_NAMES, true)) {
             return true;
         }
+        $value = DoctrineContextAttribute::NAME->value;
 
         /** @var string|null $dbName */
-        $dbName = $context[DoctrineContextAttribute::NAME->value] ?? null;
+        $dbName = $context[$value] ?? null;
         if ($dbName !== null && in_array($dbName, self::IGNORED_DATABASE_NAMES, true)) {
             return true;
         }
+        $value = DoctrineContextAttribute::SQL->value;
 
         /** @var string|null $sql */
-        $sql = $context[DoctrineContextAttribute::SQL->value] ?? null;
+        $sql = $context[$value] ?? null;
         if ($sql === null || $sql === '') {
             return false;
         }

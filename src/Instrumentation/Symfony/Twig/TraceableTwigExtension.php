@@ -97,7 +97,8 @@ final class TraceableTwigExtension extends AbstractExtension implements ResetInt
         }
 
         foreach ($this->twigTraceIgnores as $twigTraceIgnore) {
-            if (method_exists($twigTraceIgnore, 'shouldIgnoreProfile') && $twigTraceIgnore->shouldIgnoreProfile($spanName, $profile)) {
+            $shouldIgnoreProfile = method_exists($twigTraceIgnore, 'shouldIgnoreProfile') && $twigTraceIgnore->shouldIgnoreProfile($spanName, $profile);
+            if ($shouldIgnoreProfile) {
                 return;
             }
         }
@@ -171,7 +172,8 @@ final class TraceableTwigExtension extends AbstractExtension implements ResetInt
     private function resolveParentContext(): ContextInterface
     {
         $current = Context::getCurrent();
-        $parentProfile = $this->openProfiles[array_key_last($this->openProfiles) ?? -1] ?? null;
+        $index = array_key_last($this->openProfiles) ?? -1;
+        $parentProfile = $this->openProfiles[$index] ?? null;
 
         if ($parentProfile === null || !isset($this->spans[$parentProfile])) {
             return $current;

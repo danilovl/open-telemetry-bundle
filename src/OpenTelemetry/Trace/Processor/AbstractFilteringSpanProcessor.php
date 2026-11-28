@@ -29,7 +29,8 @@ abstract class AbstractFilteringSpanProcessor implements TraceSpanProcessorInter
     {
         $supported = $this->getSupportedInstrumentation();
 
-        if ($supported !== [] && !in_array($span->getInstrumentationScope()->getName(), $supported, true)) {
+        $instrumentationName = $span->getInstrumentationScope()->getName();
+        if ($supported !== [] && !in_array($instrumentationName, $supported, true)) {
             return;
         }
 

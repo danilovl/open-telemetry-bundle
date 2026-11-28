@@ -53,7 +53,8 @@ class RecordingSpanBuilder implements SpanBuilderInterface
     public function setAttributes(iterable $attributes): SpanBuilderInterface
     {
         foreach ($attributes as $key => $value) {
-            $this->attributes[(string) $key] = $value;
+            $keyString = (string) $key;
+            $this->attributes[$keyString] = $value;
         }
 
         return $this;

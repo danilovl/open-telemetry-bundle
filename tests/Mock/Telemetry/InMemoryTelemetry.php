@@ -85,7 +85,9 @@ final class InMemoryTelemetry
         $this->scope = null;
 
         if ($leaked > 0) {
-            throw new RuntimeException(sprintf('Instrumentation leaked %d context scope(s) (attach() without detach()).', $leaked));
+            $message = sprintf('Instrumentation leaked %d context scope(s) (attach() without detach()).', $leaked);
+
+            throw new RuntimeException($message);
         }
     }
 
@@ -106,8 +108,9 @@ final class InMemoryTelemetry
 
         if ($found === null) {
             $names = array_map(static fn (SpanDataInterface $span): string => $span->getName(), $this->spans());
+            $message = sprintf('Span "%s" not found. Recorded: [%s]', $name, implode(', ', $names));
 
-            throw new RuntimeException(sprintf('Span "%s" not found. Recorded: [%s]', $name, implode(', ', $names)));
+            throw new RuntimeException($message);
         }
 
         return $found;
@@ -138,9 +141,11 @@ final class InMemoryTelemetry
     {
         $this->metricReader->collect();
         $metrics = [];
+        $collectedMetrics = $this->metricExporter->collect(true);
 
-        foreach ($this->metricExporter->collect(true) as $metric) {
-            $metrics[$metric->name] = $metric;
+        foreach ($collectedMetrics as $metric) {
+            $name = $metric->name;
+            $metrics[$name] = $metric;
         }
 
         return $metrics;

@@ -18,31 +18,6 @@ use Symfony\Component\HttpFoundation\Session\Storage\Handler\RedisSessionHandler
 
 class ServiceTypeCompatibilityTest extends TestCase
 {
-    /**
-     * @param array<string, mixed> $instrumentation
-     */
-    private function compile(array $instrumentation, callable $configure): ContainerBuilder
-    {
-        $extension = new TestableOpenTelemetryExtension;
-        $extension->hookApiOverride = true;
-
-        $container = new ContainerBuilder;
-        $container->registerExtension($extension);
-        $container->loadFromExtension('danilovl_open_telemetry', [
-            'instrumentation' => $instrumentation + [
-                'events' => ['enabled' => false],
-                'cache' => ['enabled' => false],
-            ],
-        ]);
-        $container->addCompilerPass(new OpenTelemetryCompilerPass);
-        $container->addCompilerPass(new TraceableHookCompilerPass);
-
-        $configure($container);
-        $container->compile();
-
-        return $container;
-    }
-
     public function testRedisServicesKeepTheirType(): void
     {
         if (!class_exists(Redis::class)) {
@@ -95,6 +70,31 @@ class ServiceTypeCompatibilityTest extends TestCase
 
         $this->assertInstanceOf(PredisConsumer::class, $container->get('app.predis_consumer'));
         $this->assertInstanceOf(RedisSessionHandler::class, $container->get('app.predis_session_handler'));
+    }
+
+    /**
+     * @param array<string, mixed> $instrumentation
+     */
+    private function compile(array $instrumentation, callable $configure): ContainerBuilder
+    {
+        $extension = new TestableOpenTelemetryExtension;
+        $extension->hookApiOverride = true;
+
+        $container = new ContainerBuilder;
+        $container->registerExtension($extension);
+        $container->loadFromExtension('danilovl_open_telemetry', [
+            'instrumentation' => $instrumentation + [
+                'events' => ['enabled' => false],
+                'cache' => ['enabled' => false],
+            ],
+        ]);
+        $container->addCompilerPass(new OpenTelemetryCompilerPass);
+        $container->addCompilerPass(new TraceableHookCompilerPass);
+
+        $configure($container);
+        $container->compile();
+
+        return $container;
     }
 }
 

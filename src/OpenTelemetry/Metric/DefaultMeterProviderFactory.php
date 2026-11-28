@@ -77,7 +77,8 @@ final readonly class DefaultMeterProviderFactory implements MeterProviderFactory
         try {
             return Registry::metricExporterFactory($exporterName)->create();
         } catch (Throwable $throwable) {
-            self::logWarning(sprintf('Unable to create the default "%s" metric exporter: %s', $exporterName, $throwable->getMessage()));
+            $message = sprintf('Unable to create the default "%s" metric exporter: %s', $exporterName, $throwable->getMessage());
+            self::logWarning($message);
 
             return null;
         }

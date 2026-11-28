@@ -10,7 +10,8 @@ final class DefaultDoctrineSpanNameHandler implements DoctrineSpanNameHandlerInt
 {
     public function process(string $spanName, array $context): string
     {
-        $sql = $context[DoctrineContextAttribute::SQL->value] ?? null;
+        $value = DoctrineContextAttribute::SQL->value;
+        $sql = $context[$value] ?? null;
 
         if (!is_string($sql) || mb_trim($sql) === '') {
             return $spanName;

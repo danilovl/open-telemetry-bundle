@@ -39,7 +39,8 @@
         "twig/twig": "^3.23",
         "symfony/serializer": "^8.0",
         "symfony/property-info": "^8.0",
-        "symfony/property-access": "^8.0"
+        "symfony/property-access": "^8.0",
+        "danilovl/phpstan-rules": "^0.0.3"
     },
     "suggest": {
         "symfony/framework-bundle": "For full Symfony integration",

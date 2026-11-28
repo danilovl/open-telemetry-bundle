@@ -17,7 +17,8 @@ final readonly class SpanAttributeEnricher
         array $context,
     ): void {
         foreach ($providers as $provider) {
-            foreach ($provider->provide($context) as $key => $value) {
+            $values = $provider->provide($context);
+            foreach ($values as $key => $value) {
                 if ($key === '') {
                     continue;
                 }

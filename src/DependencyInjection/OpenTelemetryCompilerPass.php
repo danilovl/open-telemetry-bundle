@@ -50,7 +50,8 @@ class OpenTelemetryCompilerPass implements CompilerPassInterface
      */
     private function registerTracerProviderProcessors(ContainerBuilder $container): void
     {
-        if (!$container->hasDefinition(TracerProviderInterface::class)) {
+        $hasDefinition = $container->hasDefinition(TracerProviderInterface::class);
+        if (!$hasDefinition) {
             return;
         }
 
@@ -77,7 +78,8 @@ class OpenTelemetryCompilerPass implements CompilerPassInterface
      */
     private function registerLoggerProviderProcessors(ContainerBuilder $container): void
     {
-        if (!$container->hasDefinition(LoggerProviderInterface::class)) {
+        $hasDefinition = $container->hasDefinition(LoggerProviderInterface::class);
+        if (!$hasDefinition) {
             return;
         }
 
@@ -104,7 +106,8 @@ class OpenTelemetryCompilerPass implements CompilerPassInterface
      */
     private function registerMeterProviderReaders(ContainerBuilder $container): void
     {
-        if (!$container->hasDefinition(MeterProviderInterface::class)) {
+        $hasDefinition = $container->hasDefinition(MeterProviderInterface::class);
+        if (!$hasDefinition) {
             return;
         }
 
@@ -127,8 +130,9 @@ class OpenTelemetryCompilerPass implements CompilerPassInterface
     private function collectSortedReferences(ContainerBuilder $container, string $tag): array
     {
         $items = [];
+        $tagAttributesList = $container->findTaggedServiceIds($tag);
 
-        foreach ($container->findTaggedServiceIds($tag) as $id => $tagAttributes) {
+        foreach ($tagAttributesList as $id => $tagAttributes) {
             $priority = (int) ($tagAttributes[0]['priority'] ?? 0);
             $items[] = ['priority' => $priority, 'reference' => new Reference($id)];
         }
@@ -143,11 +147,12 @@ class OpenTelemetryCompilerPass implements CompilerPassInterface
         $middlewareIds = [
             self::MESSAGE_BUS_MIDDLEWARE
         ];
+        $hasParameter = $container->hasParameter(self::DEFAULT_MESSENGER_BUS_MIDDLEWARE_PARAMETER);
 
         // Inject middleware into the default bus declared via the framework.messenger.default_bus config parameter.
         // This parameter holds a plain array of ['id' => 'service_id'] entries (not References),
         // so appendMiddleware() prepends an ['id' => ...] entry instead of a Reference object.
-        if ($container->hasParameter(self::DEFAULT_MESSENGER_BUS_MIDDLEWARE_PARAMETER)) {
+        if ($hasParameter) {
             $middleware = $container->getParameter(self::DEFAULT_MESSENGER_BUS_MIDDLEWARE_PARAMETER);
 
             if (is_array($middleware)) {
@@ -162,12 +167,13 @@ class OpenTelemetryCompilerPass implements CompilerPassInterface
                 $container->setParameter(self::DEFAULT_MESSENGER_BUS_MIDDLEWARE_PARAMETER, $middleware);
             }
         }
+        $tagsList = $container->findTaggedServiceIds('messenger.bus');
 
         // Inject middleware into every service tagged as messenger.bus.
         // Symfony may represent the middleware list either as an IteratorArgument (lazy iterator)
         // or as a plain array depending on how the bus was defined.
         // In both cases we prepend our tracing middleware to ensure it wraps all subsequent handlers.
-        foreach ($container->findTaggedServiceIds('messenger.bus') as $id => $tags) {
+        foreach ($tagsList as $id => $tags) {
             $definition = $container->getDefinition($id);
             $middleware = $definition->getArgument(0);
 
@@ -191,7 +197,8 @@ class OpenTelemetryCompilerPass implements CompilerPassInterface
     private function registerHttpClientDecorator(ContainerBuilder $container): void
     {
         $templateId = HttpTracingMiddleware::class;
-        if (!$container->hasDefinition($templateId)) {
+        $hasDefinition = $container->hasDefinition($templateId);
+        if (!$hasDefinition) {
             return;
         }
 
@@ -200,8 +207,9 @@ class OpenTelemetryCompilerPass implements CompilerPassInterface
         // independent decorator instance pointing to the correct inner service.
         // Priority 1_000 ensures our decorator wraps any other existing decorators.
         $templateDefinition = $container->getDefinition($templateId);
+        $tagsList = $container->findTaggedServiceIds('http_client.client');
 
-        foreach ($container->findTaggedServiceIds('http_client.client') as $id => $tags) {
+        foreach ($tagsList as $id => $tags) {
             if ($id === $templateId) {
                 continue;
             }
@@ -219,7 +227,9 @@ class OpenTelemetryCompilerPass implements CompilerPassInterface
     private function registerEventDispatcherDecorator(ContainerBuilder $container): void
     {
         $id = TracingEventDispatcher::class;
-        if (!$container->hasDefinition($id) || !$container->hasDefinition('event_dispatcher')) {
+        $hasDefinition = $container->hasDefinition($id);
+        $hasEventDispatcher = $container->hasDefinition('event_dispatcher');
+        if (!$hasDefinition || !$hasEventDispatcher) {
             return;
         }
 
@@ -231,7 +241,9 @@ class OpenTelemetryCompilerPass implements CompilerPassInterface
     private function registerCacheDecorator(ContainerBuilder $container): void
     {
         $id = TracingCachePool::class;
-        if (!$container->hasDefinition($id) || !$container->hasDefinition('cache.app')) {
+        $hasDefinition = $container->hasDefinition($id);
+        $hasCacheApp = $container->hasDefinition('cache.app');
+        if (!$hasDefinition || !$hasCacheApp) {
             return;
         }
 
@@ -272,7 +284,9 @@ class OpenTelemetryCompilerPass implements CompilerPassInterface
      */
     private function appendMiddlewareToBus(ContainerBuilder $container, array $middleware, string $middlewareId): array
     {
-        if (!$container->hasDefinition($middlewareId) || $this->hasMiddlewareReference($middleware, $middlewareId)) {
+        $hasDefinition = $container->hasDefinition($middlewareId);
+        $hasMiddlewareReference = $this->hasMiddlewareReference($middleware, $middlewareId);
+        if (!$hasDefinition || $hasMiddlewareReference) {
             return $middleware;
         }
 
@@ -288,7 +302,9 @@ class OpenTelemetryCompilerPass implements CompilerPassInterface
      */
     private function appendMiddleware(ContainerBuilder $container, array $middleware, string $middlewareId): array
     {
-        if (!$container->hasDefinition($middlewareId) || $this->hasMiddleware($middleware, $middlewareId)) {
+        $hasDefinition = $container->hasDefinition($middlewareId);
+        $hasMiddleware = $this->hasMiddleware($middleware, $middlewareId);
+        if (!$hasDefinition || $hasMiddleware) {
             return $middleware;
         }
 
@@ -327,22 +343,26 @@ class OpenTelemetryCompilerPass implements CompilerPassInterface
     private function overrideInterfaceAliasesByUserImplementations(ContainerBuilder $container): void
     {
         foreach ($this->getInterfaceDefaultServiceMap() as $interface => $defaultServiceIds) {
-            $defaultServiceIds = array_values(array_filter(
+            $filtered = array_filter(
                 $defaultServiceIds,
                 static fn (string $id): bool => $container->hasDefinition($id)
-            ));
+            );
+            $defaultServiceIds = array_values($filtered);
+            $hasAlias = $container->hasAlias($interface);
 
-            if ($defaultServiceIds === [] || !$container->hasAlias($interface)) {
+            if ($defaultServiceIds === [] || !$hasAlias) {
                 continue;
             }
 
             $currentAlias = (string) $container->getAlias($interface);
 
             if (in_array($currentAlias, $defaultServiceIds, true)) {
-                $defaultClasses = array_values(array_filter(array_map(
+                $mapped = array_map(
                     fn (string $id): ?string => $this->resolveDefinitionClass($container, $id),
                     $defaultServiceIds
-                )));
+                );
+                $filtered = array_filter($mapped);
+                $defaultClasses = array_values($filtered);
 
                 $serviceIds = $this->findCustomImplementations(
                     container: $container,
@@ -387,7 +407,8 @@ class OpenTelemetryCompilerPass implements CompilerPassInterface
             }
 
             $serviceId = $metricsConfiguration['serviceId'];
-            if (!$container->hasDefinition($serviceId)) {
+            $hasDefinition = $container->hasDefinition($serviceId);
+            if (!$hasDefinition) {
                 continue;
             }
 
@@ -410,12 +431,17 @@ class OpenTelemetryCompilerPass implements CompilerPassInterface
         $map = [];
 
         foreach (OpenTelemetryExtension::getInstrumentationMetricsConfigurations() as $metricsConfiguration) {
-            $map[$metricsConfiguration['metricsInterface']][] = OpenTelemetryExtension::defaultMetricsServiceId(
+            $metricsInterface = $metricsConfiguration['metricsInterface'];
+            $map[$metricsInterface][] = OpenTelemetryExtension::defaultMetricsServiceId(
                 $metricsConfiguration['instrumentationKey']
             );
         }
 
-        return array_map(static fn (array $ids): array => array_values(array_unique($ids)), $map);
+        return array_map(static function (array $ids): array {
+            $uniqueIds = array_unique($ids);
+
+            return array_values($uniqueIds);
+        }, $map);
     }
 
     /**
@@ -471,7 +497,8 @@ class OpenTelemetryCompilerPass implements CompilerPassInterface
      */
     private function resolveDefinitionClass(ContainerBuilder $container, string $serviceId): ?string
     {
-        if (!$container->hasDefinition($serviceId)) {
+        $hasDefinition = $container->hasDefinition($serviceId);
+        if (!$hasDefinition) {
             return null;
         }
 
