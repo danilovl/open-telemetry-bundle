@@ -4,10 +4,8 @@ namespace Danilovl\OpenTelemetryBundle\Tests\Integration\Instrumentation\Symfony
 
 use Danilovl\OpenTelemetryBundle\Instrumentation\Symfony\Messenger\SpanNameHandler\DefaultMessengerSpanNameHandler;
 use Danilovl\OpenTelemetryBundle\Tests\Mock\Integration\Message\{
-    SendEmailMessage
-};
-use Danilovl\OpenTelemetryBundle\Tests\Mock\Integration\Message\{
     OrderCreatedMessage,
+    SendEmailMessage,
     SimpleMessage
 };
 use Generator;
@@ -55,7 +53,8 @@ class DefaultMessengerSpanNameHandlerTest extends TestCase
         $envelope = new Envelope($message);
         $result = $this->handler->process($spanName, $envelope);
 
-        $this->assertStringStartsWith($spanName . ' ', $result);
+        $prefix = $spanName . ' ';
+        $this->assertStringStartsWith($prefix, $result);
     }
 
     public static function provideKnownSpanNamesReturnShortClassNameCases(): Generator

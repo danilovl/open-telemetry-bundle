@@ -71,9 +71,10 @@ class ConfigurationTest extends TestCase
     #[DataProvider('provideDisableInstrumentationCases')]
     public function testDisableInstrumentation(string $key): void
     {
-        $config = $this->process([[
+        $configs = [[
             'instrumentation' => [$key => ['enabled' => false]]
-        ]]);
+        ]];
+        $config = $this->process($configs);
 
         $this->assertFalse($config['instrumentation'][$key]['enabled']);
     }
@@ -81,9 +82,10 @@ class ConfigurationTest extends TestCase
     #[DataProvider('provideDisableTracingCases')]
     public function testDisableTracing(string $key): void
     {
-        $config = $this->process([[
+        $configs = [[
             'instrumentation' => [$key => ['tracing' => ['enabled' => false]]],
-        ]]);
+        ]];
+        $config = $this->process($configs);
         /** @var array<string, mixed> $tracing */
         $tracing = $config['instrumentation'][$key]['tracing'];
 
@@ -101,9 +103,10 @@ class ConfigurationTest extends TestCase
     #[DataProvider('provideDefaultTraceIgnoreNodes')]
     public function testDisableDefaultTraceIgnore(string $key): void
     {
-        $config = $this->process([[
+        $configs = [[
             'instrumentation' => [$key => ['default_trace_ignore_enabled' => false]],
-        ]]);
+        ]];
+        $config = $this->process($configs);
 
         $this->assertFalse($config['instrumentation'][$key]['default_trace_ignore_enabled']);
     }
@@ -119,9 +122,10 @@ class ConfigurationTest extends TestCase
     #[DataProvider('provideDefaultSpanNameHandlerNodes')]
     public function testDisableDefaultSpanNameHandler(string $key): void
     {
-        $config = $this->process([[
+        $configs = [[
             'instrumentation' => [$key => ['default_span_name_handler_enabled' => false]],
-        ]]);
+        ]];
+        $config = $this->process($configs);
 
         $this->assertFalse($config['instrumentation'][$key]['default_span_name_handler_enabled']);
     }
@@ -135,9 +139,10 @@ class ConfigurationTest extends TestCase
 
     public function testMessengerLongRunningCommandDisable(): void
     {
-        $config = $this->process([[
+        $configs = [[
             'instrumentation' => ['messenger' => ['long_running_command_enabled' => false]],
-        ]]);
+        ]];
+        $config = $this->process($configs);
 
         $this->assertFalse($config['instrumentation']['messenger']['long_running_command_enabled']);
     }
@@ -153,9 +158,10 @@ class ConfigurationTest extends TestCase
 
     public function testMeteringCanBeEnabled(): void
     {
-        $config = $this->process([[
+        $configs = [[
             'instrumentation' => ['cache' => ['metering' => ['enabled' => true]]],
-        ]]);
+        ]];
+        $config = $this->process($configs);
         /** @var array<string, mixed> $metering */
         $metering = $config['instrumentation']['cache']['metering'];
 
@@ -164,10 +170,11 @@ class ConfigurationTest extends TestCase
 
     public function testMultipleConfigsMerged(): void
     {
-        $config = $this->process([
+        $configs = [
             ['service' => ['name' => 'first']],
             ['service' => ['name' => 'second']],
-        ]);
+        ];
+        $config = $this->process($configs);
 
         $this->assertSame('second', $config['service']['name']);
     }

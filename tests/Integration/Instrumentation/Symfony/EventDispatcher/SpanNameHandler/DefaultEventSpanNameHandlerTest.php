@@ -4,11 +4,9 @@ namespace Danilovl\OpenTelemetryBundle\Tests\Integration\Instrumentation\Symfony
 
 use Danilovl\OpenTelemetryBundle\Instrumentation\Symfony\EventDispatcher\SpanNameHandler\DefaultEventSpanNameHandler;
 use Danilovl\OpenTelemetryBundle\Tests\Mock\Integration\Event\{
-    UserRegisteredEvent
-};
-use Danilovl\OpenTelemetryBundle\Tests\Mock\Integration\Event\{
     OrderShippedEvent,
-    PaymentProcessedEvent
+    PaymentProcessedEvent,
+    UserRegisteredEvent
 };
 use Generator;
 use PHPUnit\Framework\Attributes\DataProvider;

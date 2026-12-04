@@ -32,7 +32,8 @@ class ProviderFactoriesTest extends TestCase
                 putenv($name);
                 unset($_SERVER[$name]);
             } else {
-                putenv($name . '=' . $value);
+                $assignment = $name . '=' . $value;
+                putenv($assignment);
                 $_SERVER[$name] = $value;
             }
         }
@@ -158,7 +159,8 @@ class ProviderFactoriesTest extends TestCase
             $this->originalEnv[$name] = getenv($name);
         }
 
-        putenv($name . '=' . $value);
+        $assignment = $name . '=' . $value;
+        putenv($assignment);
         $_SERVER[$name] = $value;
     }
 

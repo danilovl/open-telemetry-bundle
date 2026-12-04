@@ -35,7 +35,9 @@ final class SdkTestKernel extends Kernel
 
     public function getCacheDir(): string
     {
-        return $this->getProjectDir() . '/cache/' . md5(serialize($this->bundleConfig) . filemtime(__FILE__));
+        $hashSource = serialize($this->bundleConfig) . filemtime(__FILE__);
+
+        return $this->getProjectDir() . '/cache/' . md5($hashSource);
     }
 
     public function getLogDir(): string
@@ -51,7 +53,7 @@ final class SdkTestKernel extends Kernel
 
     protected function configureContainer(ContainerBuilder $container, LoaderInterface $loader): void
     {
-        $container->loadFromExtension('framework', [
+        $frameworkConfig = [
             'secret' => 'test',
             'test' => true,
             'http_method_override' => false,
@@ -62,7 +64,8 @@ final class SdkTestKernel extends Kernel
                 'transports' => ['async' => 'in-memory://?serialize=true'],
                 'routing' => [SdkTestMessage::class => 'async'],
             ],
-        ]);
+        ];
+        $container->loadFromExtension('framework', $frameworkConfig);
 
         $container->loadFromExtension('danilovl_open_telemetry', $this->bundleConfig + [
             'service' => ['name' => 'sdk-test-app'],

@@ -62,7 +62,8 @@ class AutowireIteratorTypeValidatorTest extends TestCase
     public function testMessageContainsExpectedType(): void
     {
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessageMatches('/' . preg_quote(DateTime::class, '/') . '/');
+        $pattern = '/' . preg_quote(DateTime::class, '/') . '/';
+        $this->expectExceptionMessageMatches($pattern);
 
         AutowireIteratorTypeValidator::validate('arg', [new stdClass], DateTime::class);
     }

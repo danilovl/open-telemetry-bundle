@@ -27,6 +27,7 @@ final readonly class DefaultHttpClientMetrics implements HttpClientMetricsInterf
         }
 
         $statusCode = 0;
+
         if (isset($info['http_code']) && is_scalar($info['http_code'])) {
             $statusCode = (int) $info['http_code'];
         }

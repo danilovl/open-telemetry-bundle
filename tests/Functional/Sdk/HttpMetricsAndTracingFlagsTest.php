@@ -27,14 +27,15 @@ class HttpMetricsAndTracingFlagsTest extends TestCase
 
     public static function setUpBeforeClass(): void
     {
-        self::$kernel = new SdkTestKernel([
+        $config = [
             'instrumentation' => [
                 'http_server' => [
                     'tracing' => ['enabled' => false],
                     'metering' => ['enabled' => true],
                 ],
             ],
-        ]);
+        ];
+        self::$kernel = new SdkTestKernel($config);
         self::$kernel->boot();
     }
 

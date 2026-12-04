@@ -42,6 +42,7 @@ use Symfony\Contracts\HttpClient\{
     ResponseInterface,
 };
 use Symfony\Contracts\Service\ResetInterface;
+use Generator;
 use Throwable;
 
 final class HttpTracingMiddleware implements HttpClientInterface, ResetInterface
@@ -128,7 +129,11 @@ final class HttpTracingMiddleware implements HttpClientInterface, ResetInterface
         SpanAttributeEnricher::enrich(
             span: $span,
             providers: $this->httpClientAttributeProviders,
-            context: ['method' => $method, 'url' => $url, 'options' => $options]
+            context: [
+                'method' => $method,
+                'url' => $url,
+                'options' => $options
+            ]
         );
 
         $context = $span->storeInContext(Context::getCurrent());
@@ -158,7 +163,7 @@ final class HttpTracingMiddleware implements HttpClientInterface, ResetInterface
             $span->end();
         };
 
-        $passthru = static function (ChunkInterface $chunk, AsyncContext $asyncContext) use ($span, $startTime, $method, $url, $options, $httpClientMetrics, $endWithError, &$isEnded) {
+        $passthru = static function (ChunkInterface $chunk, AsyncContext $asyncContext) use ($span, $startTime, $method, $url, $options, $httpClientMetrics, $endWithError, &$isEnded): Generator {
             if ($isEnded) {
                 yield $chunk;
 
@@ -177,6 +182,7 @@ final class HttpTracingMiddleware implements HttpClientInterface, ResetInterface
                     /** @var array<string, mixed> $info */
                     $info = $asyncContext->getInfo();
                     $statusCode = 0;
+
                     if (isset($info['http_code']) && is_scalar($info['http_code'])) {
                         $statusCode = (int) $info['http_code'];
                     }

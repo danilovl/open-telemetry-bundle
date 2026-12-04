@@ -8,7 +8,6 @@ use OpenTelemetry\Context\{
     Context,
     ScopeInterface
 };
-use OpenTelemetry\SDK\Metrics\Data\Metric;
 use OpenTelemetry\SDK\Metrics\{
     MeterProvider,
     MeterProviderInterface
@@ -16,6 +15,7 @@ use OpenTelemetry\SDK\Metrics\{
 use OpenTelemetry\SDK\Metrics\Data\{
     Gauge,
     Histogram,
+    Metric,
     Sum
 };
 use OpenTelemetry\SDK\Metrics\MetricExporter\InMemoryExporter as InMemoryMetricExporter;

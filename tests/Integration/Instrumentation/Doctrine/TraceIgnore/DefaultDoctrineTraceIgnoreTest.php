@@ -121,22 +121,25 @@ class DefaultDoctrineTraceIgnoreTest extends TestCase
 
         $traceIgnore = new DefaultDoctrineTraceIgnore($registry);
 
-        $this->assertFalse($traceIgnore->shouldIgnore('db.query', [
+        $context = [
             DoctrineContextAttribute::SQL->value => 'SELECT id FROM users',
-        ]));
+        ];
+        $this->assertFalse($traceIgnore->shouldIgnore('db.query', $context));
 
-        $this->assertTrue($traceIgnore->shouldIgnore('db.query', [
+        $context = [
             DoctrineContextAttribute::SQL->value => 'SELECT id FROM unknown_table',
-        ]));
+        ];
+        $this->assertTrue($traceIgnore->shouldIgnore('db.query', $context));
     }
 
     public function testRegistryWithJoinTableMapping(): void
     {
         $metadata = $this->createStub(ClassMetadata::class);
         $metadata->method('getTableName')->willReturn('orders');
-        $metadata->method('getAssociationMappings')->willReturn([
+        $associationMappings = [
             ['joinTable' => ['name' => 'order_products']],
-        ]);
+        ];
+        $metadata->method('getAssociationMappings')->willReturn($associationMappings);
 
         $metadataFactory = $this->createStub(ClassMetadataFactory::class);
         $metadataFactory->method('getAllMetadata')->willReturn([$metadata]);
@@ -149,13 +152,15 @@ class DefaultDoctrineTraceIgnoreTest extends TestCase
 
         $traceIgnore = new DefaultDoctrineTraceIgnore($registry);
 
-        $this->assertFalse($traceIgnore->shouldIgnore('db.query', [
+        $context = [
             DoctrineContextAttribute::SQL->value => 'SELECT * FROM order_products WHERE order_id = ?',
-        ]));
+        ];
+        $this->assertFalse($traceIgnore->shouldIgnore('db.query', $context));
 
-        $this->assertTrue($traceIgnore->shouldIgnore('db.query', [
+        $context = [
             DoctrineContextAttribute::SQL->value => 'SELECT * FROM completely_unrelated_table',
-        ]));
+        ];
+        $this->assertTrue($traceIgnore->shouldIgnore('db.query', $context));
     }
 
     public function testRegistryGetManagersCalledOnlyOnce(): void
@@ -221,17 +226,20 @@ class DefaultDoctrineTraceIgnoreTest extends TestCase
 
         $traceIgnore = new DefaultDoctrineTraceIgnore($registry);
 
-        $this->assertFalse($traceIgnore->shouldIgnore('db.query', [
+        $context = [
             DoctrineContextAttribute::SQL->value => 'SELECT id FROM users',
-        ]));
+        ];
+        $this->assertFalse($traceIgnore->shouldIgnore('db.query', $context));
 
-        $this->assertFalse($traceIgnore->shouldIgnore('db.query', [
+        $context = [
             DoctrineContextAttribute::SQL->value => 'SELECT id FROM products',
-        ]));
+        ];
+        $this->assertFalse($traceIgnore->shouldIgnore('db.query', $context));
 
-        $this->assertTrue($traceIgnore->shouldIgnore('db.query', [
+        $context = [
             DoctrineContextAttribute::SQL->value => 'SELECT id FROM completely_unknown',
-        ]));
+        ];
+        $this->assertTrue($traceIgnore->shouldIgnore('db.query', $context));
     }
 
     public function testIgnoredSpanNameBeatsSql(): void

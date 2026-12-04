@@ -53,16 +53,17 @@ class TestKernel extends Kernel
     // MicroKernelTrait
     protected function configureContainer(ContainerBuilder $container, LoaderInterface $loader): void
     {
-        $container->loadFromExtension('framework', [
+        $frameworkConfig = [
             'secret' => 'test',
             'test' => true,
             'router' => [
                 'resource' => 'kernel::loadRoutes',
                 'type' => 'service',
             ],
-        ]);
+        ];
+        $container->loadFromExtension('framework', $frameworkConfig);
 
-        $container->loadFromExtension('danilovl_open_telemetry', [
+        $bundleConfig = [
             'instrumentation' => [
                 'redis' => [
                     'tracing' => [
@@ -70,7 +71,8 @@ class TestKernel extends Kernel
                     ],
                 ],
             ],
-        ]);
+        ];
+        $container->loadFromExtension('danilovl_open_telemetry', $bundleConfig);
 
         $container->register(TestController::class)
             ->addTag('controller.service_arguments')

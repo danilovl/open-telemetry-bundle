@@ -34,7 +34,9 @@ final readonly class SdkTestController
 
     public function user(string $id): Response
     {
-        return new Response('user ' . $id);
+        $content = 'user ' . $id;
+
+        return new Response($content);
     }
 
     public function error(): Response

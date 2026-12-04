@@ -109,6 +109,7 @@ final class DefaultDoctrineTraceIgnore implements DoctrineTraceIgnoreInterface
         }
 
         $this->managedTables = [];
+
         if ($this->registry === null) {
             return [];
         }

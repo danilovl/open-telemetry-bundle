@@ -59,7 +59,8 @@ class TraceableHookSubscriberTest extends TestCase
         $this->boot('old');
         $this->boot('new');
 
-        $this->assertSame(1, $this->spy->count(self::SERVICE . '::build'));
+        $method = self::SERVICE . '::build';
+        $this->assertSame(1, $this->spy->count($method));
 
         $this->spy->call(self::SERVICE, 'build');
 

@@ -43,6 +43,8 @@ class TestController
 
     public function wdtToolbar(Request $request, ?string $token = null): Response
     {
-        return new Response('toolbar:' . ($token ?? ''), Response::HTTP_OK);
+        $content = 'toolbar:' . ($token ?? '');
+
+        return new Response($content, Response::HTTP_OK);
     }
 }

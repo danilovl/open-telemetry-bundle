@@ -279,7 +279,11 @@ class TracingCachePool implements AdapterInterface, CacheInterface, NamespacedPo
         SpanAttributeEnricher::enrich(
             span: $span,
             providers: $this->cacheAttributeProviders,
-            context: ['key' => $key, 'operation' => $operation, 'pool' => $this->poolName]
+            context: [
+                'key' => $key,
+                'operation' => $operation,
+                'pool' => $this->poolName
+            ]
         );
 
         $scope = Context::storage()->attach($span->storeInContext(Context::getCurrent()));

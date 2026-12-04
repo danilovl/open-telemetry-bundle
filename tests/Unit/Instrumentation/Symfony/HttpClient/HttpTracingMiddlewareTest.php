@@ -223,7 +223,8 @@ class HttpTracingMiddlewareTest extends TestCase
         /** @var list<ResponseInterface> $responses */
         $responses = [];
         foreach (['a', 'b', 'c'] as $path) {
-            $responses[] = $client->request('GET', 'https://example.com/' . $path);
+            $url = 'https://example.com/' . $path;
+            $responses[] = $client->request('GET', $url);
         }
         $chunks = $client->stream($responses);
 
@@ -355,7 +356,8 @@ class HttpTracingMiddlewareTest extends TestCase
     private function onlySpan(): ImmutableSpan
     {
         $spans = $this->telemetry->spans();
-        $this->assertCount(1, $spans, 'Expected exactly one exported span: ' . implode(', ', $this->telemetry->spanNames()));
+        $message = 'Expected exactly one exported span: ' . implode(', ', $this->telemetry->spanNames());
+        $this->assertCount(1, $spans, $message);
 
         return $spans[0];
     }

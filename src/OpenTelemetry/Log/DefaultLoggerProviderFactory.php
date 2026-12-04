@@ -69,7 +69,8 @@ final readonly class DefaultLoggerProviderFactory implements LoggerProviderFacto
         try {
             $exporter = new ExporterFactory()->create();
         } catch (Throwable $throwable) {
-            self::logWarning('Unable to create the default log record exporter: ' . $throwable->getMessage());
+            $message = 'Unable to create the default log record exporter: ' . $throwable->getMessage();
+            self::logWarning($message);
 
             return null;
         }

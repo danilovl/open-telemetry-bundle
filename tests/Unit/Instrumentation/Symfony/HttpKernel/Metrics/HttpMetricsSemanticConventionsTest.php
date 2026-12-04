@@ -105,7 +105,8 @@ class HttpMetricsSemanticConventionsTest extends TestCase
         $metrics = new DefaultCacheMetrics(true, $this->recorder());
 
         for ($i = 0; $i < 50; $i++) {
-            $metrics->recordGet('user_' . $i, $i % 2 === 0, 1.0);
+            $key = 'user_' . $i;
+            $metrics->recordGet($key, $i % 2 === 0, 1.0);
         }
 
         $requests = $this->telemetry->collectMetrics()['cache.requests_total']->data;

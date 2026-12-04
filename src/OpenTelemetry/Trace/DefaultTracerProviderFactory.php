@@ -71,7 +71,8 @@ final readonly class DefaultTracerProviderFactory implements TracerProviderFacto
         try {
             return new ExporterFactory()->create();
         } catch (Throwable $throwable) {
-            self::logWarning('Unable to create the default span exporter: ' . $throwable->getMessage());
+            $message = 'Unable to create the default span exporter: ' . $throwable->getMessage();
+            self::logWarning($message);
 
             return null;
         }

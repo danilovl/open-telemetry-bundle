@@ -112,11 +112,12 @@ class DependencyResolutionTest extends TestCase
 
     public function testTracingOffMeteringOnUsesNoopTracer(): void
     {
-        $container = $this->load([
+        $config = [
             'instrumentation' => [
                 'http_server' => ['tracing' => ['enabled' => false], 'metering' => ['enabled' => true]],
             ],
-        ]);
+        ];
+        $container = $this->load($config);
 
         $this->assertTrue($this->isRegistered($container, HttpRequestTracingSubscriber::class));
         [, $tracingEnabled] = $this->scope($container, 'http_server');
@@ -140,12 +141,13 @@ class DependencyResolutionTest extends TestCase
 
     public function testRedisAndPredisMetricsIndependent(): void
     {
-        $container = $this->load([
+        $config = [
             'instrumentation' => [
                 'redis' => ['enabled' => true, 'metering' => ['enabled' => true]],
                 'predis' => ['enabled' => true, 'metering' => ['enabled' => false]],
             ],
-        ]);
+        ];
+        $container = $this->load($config);
 
         $redisDefault = $container->getDefinition(OpenTelemetryExtension::defaultMetricsServiceId('redis'));
         $predisDefault = $container->getDefinition(OpenTelemetryExtension::defaultMetricsServiceId('predis'));
@@ -164,9 +166,10 @@ class DependencyResolutionTest extends TestCase
 
     public function testCustomRedisMetricsUsedByBoth(): void
     {
-        $container = $this->load([
+        $config = [
             'instrumentation' => ['redis' => ['enabled' => true], 'predis' => ['enabled' => true]],
-        ]);
+        ];
+        $container = $this->load($config);
         $container->register('app.redis_metrics', SpyRedisMetrics::class);
 
         new OpenTelemetryCompilerPass()->process($container);
@@ -182,9 +185,10 @@ class DependencyResolutionTest extends TestCase
 
     public function testExplicitRedisMetricsAlias(): void
     {
-        $container = $this->load([
+        $config = [
             'instrumentation' => ['redis' => ['enabled' => true], 'predis' => ['enabled' => true]],
-        ]);
+        ];
+        $container = $this->load($config);
         $container->register('app.metrics_a', SpyRedisMetrics::class);
         $container->register('app.metrics_b', SpyRedisMetrics::class);
         $container->setAlias(RedisMetricsInterface::class, 'app.metrics_b');
@@ -207,9 +211,10 @@ class DependencyResolutionTest extends TestCase
 
     public function testPrivacyConfigPassed(): void
     {
-        $container = $this->load([
+        $config = [
             'privacy' => ['sensitive_query_parameters' => ['order_id'], 'sanitize_sql' => false],
-        ]);
+        ];
+        $container = $this->load($config);
 
         $this->assertSame(['order_id'], $container->getParameter(OpenTelemetryExtension::PARAMETER_SENSITIVE_QUERY_PARAMETERS));
         $this->assertFalse($container->getParameter(OpenTelemetryExtension::PARAMETER_SANITIZE_SQL));
@@ -220,10 +225,8 @@ class DependencyResolutionTest extends TestCase
         $sensitiveQueryParameters = $container->getDefinition(HttpTracingMiddleware::class)->getArgument('$sensitiveQueryParameters');
         $this->assertSame($parameter, $sensitiveQueryParameters);
         $sanitizeSql = $container->getDefinition(TracingDbalMiddleware::class)->getArgument('$sanitizeSql');
-        $this->assertSame(
-            '%' . OpenTelemetryExtension::PARAMETER_SANITIZE_SQL . '%',
-            $sanitizeSql
-        );
+        $sanitizeSqlParameter = '%' . OpenTelemetryExtension::PARAMETER_SANITIZE_SQL . '%';
+        $this->assertSame($sanitizeSqlParameter, $sanitizeSql);
     }
 
     public static function provideEnabledWithMissingDependencyFailsCases(): Generator

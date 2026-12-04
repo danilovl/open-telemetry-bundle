@@ -158,7 +158,8 @@ class OpenTelemetryExtension extends Extension
         $container->setParameter(self::PARAMETER_SENSITIVE_QUERY_PARAMETERS, $config['privacy']['sensitive_query_parameters']);
         $container->setParameter(self::PARAMETER_SANITIZE_SQL, $config['privacy']['sanitize_sql']);
 
-        $fileLocator = new FileLocator(__DIR__ . '/../Resources/config');
+        $configDirectory = __DIR__ . '/../Resources/config';
+        $fileLocator = new FileLocator($configDirectory);
         $loader = new YamlFileLoader($container, $fileLocator);
         $loader->load('services.yaml');
 
@@ -352,12 +353,14 @@ class OpenTelemetryExtension extends Extension
         $isInstrumentationEnabled = $this->isInstrumentationEnabled($instrumentation->doctrine);
 
         if ($isInstrumentationEnabled) {
+            $sanitizeSqlParameter = '%' . self::PARAMETER_SANITIZE_SQL . '%';
+
             $container
                 ->register(TracingDbalMiddleware::class)
                 ->setAutowired(true)
                 ->setAutoconfigured(true)
                 ->setArgument('$instrumentation', $this->scopeReference('doctrine'))
-                ->setArgument('$sanitizeSql', '%' . self::PARAMETER_SANITIZE_SQL . '%')
+                ->setArgument('$sanitizeSql', $sanitizeSqlParameter)
                 ->addTag('doctrine.middleware');
 
             if ($instrumentation->doctrine->defaultTraceIgnoreEnabled) {

@@ -155,7 +155,12 @@ abstract class AbstractRedisHookInstrumentation
         foreach ($this->redisTraceIgnores as $redisTraceIgnore) {
             $shouldIgnore = $redisTraceIgnore->shouldIgnore($spanName, $command, $key);
             if ($shouldIgnore) {
-                $this->stack[] = ['span' => null, 'scope' => null, 'command' => $command, 'startTime' => $startTime];
+                $this->stack[] = [
+                    'span' => null,
+                    'scope' => null,
+                    'command' => $command,
+                    'startTime' => $startTime
+                ];
 
                 return;
             }
@@ -181,12 +186,21 @@ abstract class AbstractRedisHookInstrumentation
         SpanAttributeEnricher::enrich(
             span: $span,
             providers: $this->redisAttributeProviders,
-            context: ['command' => $command, 'key' => $key, 'client' => $client]
+            context: [
+                'command' => $command,
+                'key' => $key,
+                'client' => $client
+            ]
         );
 
         $scope = Context::storage()->attach($span->storeInContext(Context::getCurrent()));
 
-        $this->stack[] = ['span' => $span, 'scope' => $scope, 'command' => $command, 'startTime' => $startTime];
+        $this->stack[] = [
+            'span' => $span,
+            'scope' => $scope,
+            'command' => $command,
+            'startTime' => $startTime
+        ];
     }
 
     public function finish(?Throwable $exception = null): void

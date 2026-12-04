@@ -216,8 +216,9 @@ class OpenTelemetryCompilerPass implements CompilerPassInterface
 
             $newId = $id . '.otel_tracing';
             $definition = clone $templateDefinition;
-            $definition->setDecoratedService($id, $id . '.inner', 1_000);
-            $definition->setArgument('$client', new Reference($id . '.inner'));
+            $innerId = $id . '.inner';
+            $definition->setDecoratedService($id, $innerId, 1_000);
+            $definition->setArgument('$client', new Reference($innerId));
             $definition->setPublic(false);
 
             $container->setDefinition($newId, $definition);
@@ -247,10 +248,12 @@ class OpenTelemetryCompilerPass implements CompilerPassInterface
             return;
         }
 
+        $innerId = $id . '.inner';
+
         $container
             ->getDefinition($id)
             ->setDecoratedService('cache.app')
-            ->setArgument('$inner', new Reference($id . '.inner'));
+            ->setArgument('$inner', new Reference($innerId));
     }
 
     /**

@@ -22,11 +22,12 @@ class TraceableTwigExtensionTest extends TestCase
 
     public function testRenderingProducesNestedSpans(): void
     {
-        $loader = new ArrayLoader([
+        $templates = [
             'page.html.twig' => '{% extends "base.html.twig" %}{% block body %}{{ include("item.html.twig") }}{% endblock %}',
             'base.html.twig' => '<body>{% block body %}{% endblock %}</body>',
             'item.html.twig' => 'item',
-        ]);
+        ];
+        $loader = new ArrayLoader($templates);
         $twig = new Environment($loader);
         $extension = $this->extension();
         $twig->addExtension($extension);
@@ -43,10 +44,11 @@ class TraceableTwigExtensionTest extends TestCase
 
     public function testRenderingExceptionClosesSpans(): void
     {
-        $loader = new ArrayLoader([
+        $templates = [
             'page.html.twig' => 'before {{ include("broken.html.twig") }} after',
             'broken.html.twig' => '{{ fail() }}',
-        ]);
+        ];
+        $loader = new ArrayLoader($templates);
         $twig = new Environment($loader);
 
         $failFunction = new TwigFunction('fail', static fn (): never => throw new RuntimeException('boom'));

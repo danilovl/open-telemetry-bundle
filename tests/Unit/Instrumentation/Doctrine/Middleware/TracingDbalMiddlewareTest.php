@@ -210,14 +210,16 @@ class TracingDbalMiddlewareTest extends TestCase
             sanitizeSql: $sanitizeSql,
         );
 
-        return $middleware->wrap($driver)->connect([
+        $params = [
             'driver' => 'pdo_mysql',
             'host' => 'db.internal',
             'port' => 3_306,
             'dbname' => 'shop',
             'user' => 'app',
             'password' => 's3cr3t',
-        ]);
+        ];
+
+        return $middleware->wrap($driver)->connect($params);
     }
 
     private function queryResult(): ArrayResult

@@ -82,12 +82,13 @@ class ServiceTypeCompatibilityTest extends TestCase
 
         $container = new ContainerBuilder;
         $container->registerExtension($extension);
-        $container->loadFromExtension('danilovl_open_telemetry', [
+        $bundleConfig = [
             'instrumentation' => $instrumentation + [
                 'events' => ['enabled' => false],
                 'cache' => ['enabled' => false],
             ],
-        ]);
+        ];
+        $container->loadFromExtension('danilovl_open_telemetry', $bundleConfig);
         $container->addCompilerPass(new OpenTelemetryCompilerPass);
         $container->addCompilerPass(new TraceableHookCompilerPass);
 

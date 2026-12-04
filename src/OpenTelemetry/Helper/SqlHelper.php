@@ -9,8 +9,10 @@ readonly class SqlHelper
         $simplified = self::simplifySql($sql);
 
         foreach (['select', 'insert', 'update', 'delete', 'drop', 'alter', 'truncate'] as $op) {
-            if (str_starts_with($simplified, $op . ' from ')) {
-                $table = mb_substr($simplified, mb_strlen($op . ' from '));
+            $prefix = $op . ' from ';
+
+            if (str_starts_with($simplified, $prefix)) {
+                $table = mb_substr($simplified, mb_strlen($prefix));
 
                 return sprintf('db.%s.%s', $table, $op);
             }
