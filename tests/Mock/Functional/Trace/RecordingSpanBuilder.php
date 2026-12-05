@@ -15,12 +15,9 @@ class RecordingSpanBuilder implements SpanBuilderInterface
     /** @var array<string, mixed> */
     private array $attributes = [];
 
-    /**
-     * @param list<RecordingSpan> $registry
-     */
     public function __construct(
         private readonly string $spanName,
-        private array &$registry // @phpstan-ignore property.onlyWritten
+        private readonly RecordingTracer $tracer
     ) {}
 
     #[Override]
@@ -81,7 +78,7 @@ class RecordingSpanBuilder implements SpanBuilderInterface
                 $span->setAttribute($key, $value);
             }
         }
-        $this->registry[] = $span;
+        $this->tracer->addSpan($span);
 
         return $span;
     }

@@ -16,7 +16,7 @@ class RecordingTracer implements TracerInterface
     #[Override]
     public function spanBuilder(string $spanName): SpanBuilderInterface
     {
-        return new RecordingSpanBuilder($spanName, $this->spans);
+        return new RecordingSpanBuilder($spanName, $this);
     }
 
     #[Override]
@@ -29,6 +29,11 @@ class RecordingTracer implements TracerInterface
     public function getSpans(): array
     {
         return $this->spans;
+    }
+
+    public function addSpan(RecordingSpan $span): void
+    {
+        $this->spans[] = $span;
     }
 
     public function reset(): void
