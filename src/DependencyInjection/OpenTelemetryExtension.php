@@ -106,8 +106,8 @@ use Symfony\Component\DependencyInjection\{
     Reference
 };
 use Symfony\Component\DependencyInjection\Argument\TaggedIteratorArgument;
+use Symfony\Component\DependencyInjection\Extension\Extension;
 use Symfony\Component\DependencyInjection\Loader\YamlFileLoader;
-use Symfony\Component\HttpKernel\DependencyInjection\Extension;
 
 /**
  * @phpstan-import-type InstrumentationConfigArray from InstrumentationConfig
